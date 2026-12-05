@@ -1,0 +1,464 @@
+// ui/app.js
+// Interface: abre o PDF, desenha as páginas, toca as frases e controla destaque/rolagem.
+// Toda a análise do texto vem de pipeline.js; a voz vem de tts/webspeech.js.
+
+import { createContext, analyzePage, resetAnalysis } from '../pipeline.js';
+import { DEFAULT_SETTINGS } from '../settings.js';
+import { createWebSpeech } from '../tts/webspeech.js';
+import { initSettingsPanel } from './settings-panel.js';
+import { initPwa } from './pwa.js';
+
+const $ = s => document.querySelector(s);
+const pdfjs = window.pdfjsLib;
+const nowEl = $('#now');
+const tts = createWebSpeech();
+
+if (!pdfjs) {
+  nowEl.textContent = 'Não consegui carregar o leitor de PDF. Recarregue a página.';
+} else {
+  pdfjs.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js';
+}
+
+// ---------- armazenamento local ----------
+const store = {
+  get(k) { try { return localStorage.getItem('narr_' + k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem('narr_' + k, v); } catch (e) { /* sem armazenamento */ } },
+};
+
+function loadSettings() {
+  let saved = {};
+  try { saved = JSON.parse(store.get('settings') || '{}'); } catch (e) { saved = {}; }
+  return Object.assign({}, DEFAULT_SETTINGS, saved);
+}
+const settings = loadSettings();
+function saveSettings() { store.set('settings', JSON.stringify(settings)); }
+
+// ---------- estado ----------
+let doc = null;
+let ctx = null;
+let pages = [];       // [{el, c, hl, rendered, real, scale, w, h}] (w/h em pontos; scale = pageW / w)
+let pageW = 0;        // largura em pixels de toda página na tela
+let cur = { p: 0, s: 0 }; // página e índice da frase TOCÁVEL (sem as puladas)
+let playing = false;
+let token = 0;
+let lastHl = -1;
+let fileKey = null;
+let bookLang = 'pt';
+
+// ---------- vozes ----------
+function wantLang() { return settings.lang === 'auto' ? bookLang : settings.lang; }
+
+function voiceScore(v, lg) {
+  const l = v.lang.toLowerCase().replace('_', '-');
+  let s = 0;
+  if (lg !== 'all' && l.startsWith(lg)) s += 10;
+  if (l === 'pt-br' || l === 'en-us') s += 2;
+  if (/natural|neural|online|premium|enhanced|google/i.test(v.name)) s += 5;
+  return s;
+}
+
+function loadVoices() {
+  const vs = tts.listVoices();
+  if (!vs.length) return;
+  const lg = wantLang();
+  const sel = $('#voice');
+  const want = store.get('voice_' + lg);
+  let list = lg === 'all' ? vs : vs.filter(v => v.lang.toLowerCase().startsWith(lg));
+  const missing = !list.length;
+  if (missing) list = vs;
+  sel.innerHTML = '';
+  for (const v of [...list].sort((a, b) => voiceScore(b, lg) - voiceScore(a, lg))) {
+    const o = document.createElement('option');
+    o.value = v.name;
+    o.textContent = v.name + ' · ' + v.lang;
+    sel.appendChild(o);
+  }
+  if (want && list.some(v => v.name === want)) sel.value = want;
+  settings.voice = sel.value;
+  $('#tip').hidden = !missing;
+  if (missing && !playing) nowEl.textContent = 'Este navegador não tem nenhuma voz nesse idioma. Veja a dica no fim da página.';
+}
+
+function detectLang(t) {
+  const w = t.toLowerCase().match(/\p{L}+/gu) || [];
+  const count = set => w.filter(x => set.has(x)).length;
+  const en = count(new Set(['the', 'and', 'of', 'to', 'is', 'in', 'that', 'we', 'this', 'for', 'with', 'are', 'be', 'as', 'which', 'it']));
+  const pt = count(new Set(['de', 'que', 'não', 'uma', 'os', 'as', 'para', 'com', 'é', 'do', 'da', 'em', 'por', 'se', 'são', 'dos']));
+  const es = count(new Set(['el', 'los', 'las', 'que', 'del', 'por', 'una', 'con', 'es', 'para', 'se', 'como', 'y', 'su']));
+  return en >= pt && en >= es ? 'en' : pt >= es ? 'pt' : 'es';
+}
+
+if (tts.available) {
+  loadVoices();
+  tts.onVoicesChanged(loadVoices);
+} else {
+  nowEl.textContent = 'Este navegador não tem síntese de voz. Use Chrome ou Edge.';
+}
+
+// ---------- controles de voz e leitura (ficam no painel de configurações) ----------
+const rateEl = $('#rate');
+rateEl.value = settings.rate;
+const showRate = () => { $('#rateV').textContent = (+rateEl.value).toFixed(2) + '×'; };
+showRate();
+rateEl.addEventListener('input', () => { settings.rate = +rateEl.value; showRate(); saveSettings(); });
+
+$('#lang').value = settings.lang;
+$('#lang').addEventListener('change', () => { settings.lang = $('#lang').value; saveSettings(); loadVoices(); });
+$('#voice').addEventListener('change', () => { settings.voice = $('#voice').value; store.set('voice_' + wantLang(), settings.voice); });
+$('#math').value = settings.math;
+$('#math').addEventListener('change', () => { settings.math = $('#math').value; saveSettings(); });
+$('#follow').checked = settings.follow;
+$('#follow').addEventListener('change', () => { settings.follow = $('#follow').checked; saveSettings(); });
+
+// Para a interface de configurações (frente C): aplica mudanças de filtros e reanalisa.
+export function applyFilterSettings(changes) {
+  Object.assign(settings, changes);
+  saveSettings();
+  if (ctx) {
+    resetAnalysis(ctx, settings);
+    seek(cur.p, 0);
+    refreshSkipped(); // repinta o cinza do modo depuração com a nova análise
+  }
+}
+
+// Configurações só de visualização (ex.: showSkipped): salva e repinta, sem reanalisar.
+export function applyViewSettings(changes) {
+  Object.assign(settings, changes);
+  saveSettings();
+  refreshSkipped();
+}
+window.narrador = { settings, applyFilterSettings, applyViewSettings };
+
+// ---------- abrir PDF ----------
+const io = new IntersectionObserver(es => {
+  for (const e of es) if (e.isIntersecting) renderPage(+e.target.dataset.i);
+}, { rootMargin: '1200px 0px' });
+
+async function openFile(f) {
+  if (!f || !pdfjs) return;
+  pause();
+  nowEl.textContent = 'Abrindo ' + f.name + '…';
+  try {
+    const buf = await f.arrayBuffer();
+    // Sem OffscreenCanvas o pdf.js entrega as imagens com os pixels (img.data) em vez de ImageBitmap:
+    // extract.js precisa deles para achar figuras nas traduções (imagem de fundo com texto por cima).
+    doc = await pdfjs.getDocument({ data: buf, isOffscreenCanvasSupported: false }).promise;
+  } catch (e) {
+    nowEl.textContent = 'Não consegui abrir esse arquivo: ' + e.message;
+    return;
+  }
+  ctx = createContext(pdfjs, doc, settings);
+  ctx.settings = settings; // mesmo objeto: mudanças na interface valem para o pipeline
+
+  $('#drop').style.display = 'none';
+  const box = $('#pages');
+  box.innerHTML = '';
+  pages = [];
+  lastHl = -1;
+  const W = Math.min(box.clientWidth - (innerWidth > 900 ? 80 : 0), 920);
+  pageW = W;
+  const { ratio, known } = await estimateRatio();
+  for (let i = 0; i < doc.numPages; i++) {
+    const el = document.createElement('div');
+    el.className = 'page';
+    el.dataset.i = i;
+    el.style.width = W + 'px';
+    el.style.height = (W * ratio) + 'px'; // estimativa, corrigida quando o tamanho real é conhecido
+    const c = document.createElement('canvas');
+    const hl = document.createElement('div');
+    hl.className = 'hls';
+    const pn = document.createElement('span');
+    pn.className = 'pn';
+    pn.textContent = i + 1;
+    el.append(c, hl, pn);
+    box.appendChild(el);
+    el.addEventListener('click', ev => clickPage(i, ev));
+    pages.push({ el, c, hl, rendered: false, real: false, scale: 1, w: 0, h: 0 });
+    io.observe(el);
+  }
+  for (const [k, v] of known) setPageSize(pages[k], v.width, v.height); // já medidas na estimativa
+  $('#total').textContent = doc.numPages;
+  $('#pg').max = doc.numPages;
+  $('#pg').value = 1;
+  for (const id of ['#play', '#prev', '#next', '#pg']) $(id).disabled = false;
+  cur = { p: 0, s: 0 };
+  fileKey = 'pos_' + f.name + '_' + doc.numPages;
+  document.title = f.name.replace(/\.pdf$/i, '') + ' · Narrador';
+
+  // idioma do livro pelas primeiras páginas
+  try {
+    let sample = '';
+    for (let i = 1; i <= Math.min(doc.numPages, 12) && sample.length < 6000; i++) {
+      const tc = await (await doc.getPage(i)).getTextContent();
+      sample += ' ' + tc.items.map(it => it.str || '').join(' ');
+    }
+    bookLang = detectLang(sample);
+    loadVoices();
+  } catch (e) { /* mantém o idioma anterior */ }
+
+  const saved = (store.get(fileKey) || '').split(',').map(Number);
+  if (saved.length === 2 && (saved[0] > 0 || saved[1] > 0)) {
+    const p = Math.min(saved[0], doc.numPages - 1);
+    pages[p].el.scrollIntoView();
+    await seek(p, saved[1] || 0);
+    nowEl.prepend('Continuando de onde você parou (pág. ' + (p + 1) + '). ');
+  } else {
+    nowEl.textContent = f.name + ' · ' + doc.numPages + ' páginas. Escolha a página inicial, clique num trecho ou aperte Ouvir.';
+  }
+}
+
+// Proporção altura/largura típica do livro (mediana das páginas 1, do meio e 2),
+// usada só para reservar espaço antes de conhecer o tamanho de cada página.
+async function estimateRatio() {
+  const idx = [...new Set([0, Math.floor(doc.numPages / 2), 1].filter(k => k < doc.numPages))];
+  const known = new Map();
+  for (const k of idx) known.set(k, (await doc.getPage(k + 1)).getViewport({ scale: 1 }));
+  const r = [...known.values()].map(v => v.height / v.width).sort((a, b) => a - b);
+  return { ratio: r[Math.floor(r.length / 2)], known };
+}
+
+// Registra o tamanho real (em pontos) da página e ajusta a div e a escala dela.
+function setPageSize(P, w, h) {
+  P.w = w;
+  P.h = h;
+  P.scale = pageW / w;
+  P.real = true;
+  P.el.style.width = pageW + 'px';
+  P.el.style.height = (h * P.scale) + 'px';
+}
+
+// Garante que a página i tem tamanho real (cada página pode ter tamanho diferente).
+async function ensureSize(i) {
+  const P = pages[i];
+  if (!P || P.real) return P;
+  const v = (await doc.getPage(i + 1)).getViewport({ scale: 1 });
+  if (!P.real) setPageSize(P, v.width, v.height);
+  return P;
+}
+
+async function renderPage(i) {
+  const P = pages[i];
+  if (!P || P.rendered) return;
+  P.rendered = true;
+  const page = await doc.getPage(i + 1);
+  const v1 = page.getViewport({ scale: 1 });
+  setPageSize(P, v1.width, v1.height);
+  const vp = page.getViewport({ scale: P.scale });
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  P.c.width = Math.floor(vp.width * dpr);
+  P.c.height = Math.floor(vp.height * dpr);
+  await page.render({ canvasContext: P.c.getContext('2d'), viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise;
+  if (settings.showSkipped) paintSkipped(i);
+}
+
+// frases que serão faladas na página i
+async function playable(i) {
+  const res = await analyzePage(ctx, i);
+  return res.sentences.filter(s => !s.skipped);
+}
+
+// ---------- modo depuração: pinta o que foi pulado ----------
+async function paintSkipped(i) {
+  const P = await ensureSize(i);
+  if (!P || !ctx) return;
+  const res = await analyzePage(ctx, i);
+  P.el.querySelectorAll('.skipbox').forEach(n => n.remove());
+  if (!settings.showSkipped) return;
+  for (const s of res.sentences) {
+    if (!s.skipped) continue;
+    for (const b of s.boxes) {
+      const d = document.createElement('div');
+      d.className = 'skipbox';
+      d.title = 'Pulado: ' + (s.reason || s.role);
+      d.style.left = (b.x * P.scale - 1) + 'px';
+      d.style.top = (b.y * P.scale - 1) + 'px';
+      d.style.width = (b.w * P.scale + 2) + 'px';
+      d.style.height = (b.h * P.scale + 1) + 'px';
+      P.el.appendChild(d);
+    }
+  }
+}
+export function refreshSkipped() { for (let i = 0; i < pages.length; i++) if (pages[i].rendered) paintSkipped(i); }
+window.narrador.refreshSkipped = refreshSkipped;
+
+// ---------- destaque e rolagem ----------
+async function show(S) {
+  const p = cur.p;
+  const P = await ensureSize(p); // o destaque só é desenhado com o tamanho real da página
+  if (p !== cur.p) return;       // o usuário já foi para outra frase
+  if (lastHl >= 0 && pages[lastHl]) pages[lastHl].hl.innerHTML = '';
+  lastHl = p;
+  for (const r of S.boxes) {
+    const d = document.createElement('div');
+    d.style.left = (r.x * P.scale - 2) + 'px';
+    d.style.top = (r.y * P.scale - 2) + 'px';
+    d.style.width = (r.w * P.scale + 4) + 'px';
+    d.style.height = (r.h * P.scale + 2) + 'px';
+    P.hl.appendChild(d);
+  }
+  nowEl.innerHTML = '';
+  const b = document.createElement('b');
+  const tag = S.role === 'titulo' ? ' · título' : S.role === 'legenda' ? ' · legenda' : S.math ? ' · fórmula' : '';
+  b.textContent = 'Pág. ' + (cur.p + 1) + tag + ' · ';
+  nowEl.append(b, document.createTextNode(S.text));
+  $('#pg').value = cur.p + 1;
+  if (fileKey) store.set(fileKey, cur.p + ',' + cur.s);
+  renderPage(cur.p);
+  if (settings.follow) {
+    const top = S.boxes.length ? Math.min(...S.boxes.map(r => r.y)) * P.scale : 0;
+    const y = window.scrollY + P.el.getBoundingClientRect().top + top - innerHeight * 0.38;
+    window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+  }
+}
+
+// ---------- fala ----------
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+async function speakLoop() {
+  const my = ++token;
+  while (playing && my === token) {
+    // acha a próxima frase tocável (pula páginas sem texto)
+    let skipped = 0;
+    let list = null;
+    while (cur.p < pages.length) {
+      list = await playable(cur.p);
+      if (my !== token) return;
+      if (cur.s < list.length) break;
+      cur.p++;
+      cur.s = 0;
+      skipped++;
+    }
+    if (cur.p >= pages.length) {
+      pause();
+      nowEl.textContent = skipped > 3
+        ? 'Não achei mais texto. Se o PDF for escaneado (imagem), ele não tem texto para ler.'
+        : 'Fim do documento.';
+      cur = { p: pages.length - 1, s: 0 };
+      return;
+    }
+
+    const S = list[cur.s];
+    await show(S);
+    if (my !== token) return;
+    if (S.pauseBefore) { await wait(S.pauseBefore); if (my !== token) return; }
+
+    let txt = S.speech;
+    let after = 60;
+    if (S.math) {
+      if (settings.math === 'skip') { txt = ''; after = 700; }
+      else if (settings.math === 'announce') { txt = wantLang() === 'en' ? 'formula' : 'fórmula'; after = 1500; }
+    }
+    if (txt) {
+      try {
+        await tts.speak(txt, { voice: settings.voice, rate: settings.rate, lang: wantLang() === 'en' ? 'en-US' : 'pt-BR' });
+      } catch (e) {
+        after = 200; // erro da voz: segue para a próxima frase
+      }
+    }
+    if (my !== token) return;
+    await wait(after + (S.pauseAfter || 0));
+    if (my !== token) return;
+    cur.s++;
+  }
+}
+
+function setPlayBtn() { $('#play').textContent = playing ? '⏸ Pausar' : '▶ Ouvir'; }
+
+function play() {
+  if (!doc || !tts.available) return;
+  playing = true;
+  setPlayBtn();
+  tts.cancel();
+  speakLoop();
+}
+
+function pause() {
+  playing = false;
+  token++;
+  tts.cancel();
+  setPlayBtn();
+}
+
+async function seek(p, s) {
+  const was = playing;
+  tts.cancel();
+  token++;
+  cur = { p, s };
+  if (was) { playing = true; speakLoop(); }
+  else {
+    const list = await playable(p);
+    if (list[s]) await show(list[s]);
+  }
+}
+
+async function step(d) {
+  if (!doc) return;
+  let { p, s } = cur;
+  s += d;
+  if (s < 0) {
+    while (p > 0) {
+      p--;
+      const L = await playable(p);
+      if (L.length) { s = L.length - 1; break; }
+    }
+    if (s < 0) s = 0;
+  } else {
+    const L = await playable(p);
+    if (s >= L.length && p < pages.length - 1) { p++; s = 0; }
+  }
+  seek(p, s);
+}
+
+async function clickPage(i, ev) {
+  const P = await ensureSize(i);
+  const r = P.el.getBoundingClientRect();
+  const x = (ev.clientX - r.left) / P.scale;
+  const y = (ev.clientY - r.top) / P.scale;
+  const list = await playable(i);
+  if (!list.length) return;
+  let best = 0;
+  let bd = Infinity;
+  list.forEach((sn, k) => {
+    for (const b of sn.boxes) {
+      const dx = x < b.x ? b.x - x : x > b.x + b.w ? x - b.x - b.w : 0;
+      const dy = y < b.y ? b.y - y : y > b.y + b.h ? y - b.y - b.h : 0;
+      const dist = dy * 3 + dx;
+      if (dist < bd) { bd = dist; best = k; }
+    }
+  });
+  seek(i, best);
+}
+
+// ---------- eventos ----------
+$('#file').addEventListener('change', e => openFile(e.target.files[0]));
+$('#drop').addEventListener('click', () => $('#file').click());
+$('#play').addEventListener('click', () => (playing ? pause() : play()));
+$('#prev').addEventListener('click', () => step(-1));
+$('#next').addEventListener('click', () => step(1));
+$('#pg').addEventListener('change', () => {
+  const n = Math.min(Math.max(1, +$('#pg').value || 1), pages.length);
+  seek(n - 1, 0);
+  if (!settings.follow) pages[n - 1].el.scrollIntoView({ behavior: 'smooth' });
+});
+addEventListener('dragover', e => { e.preventDefault(); $('#drop').classList.add('over'); });
+addEventListener('dragleave', () => $('#drop').classList.remove('over'));
+addEventListener('drop', e => {
+  e.preventDefault();
+  $('#drop').classList.remove('over');
+  const f = e.dataTransfer.files[0];
+  if (f) openFile(f);
+});
+addEventListener('keydown', e => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.target.closest && e.target.closest('dialog[open]')) return; // dentro do painel, as teclas são do painel
+  if (e.code === 'Space') { e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+});
+addEventListener('beforeunload', () => tts.cancel());
+
+// ---------- painel de configurações ----------
+initSettingsPanel({ settings, applyFilterSettings, applyViewSettings });
+
+// ---------- PWA: instalar, funcionar offline, abrir PDF pelo sistema ----------
+initPwa({ openFile });

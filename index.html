@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Narrador de PDF</title>
+<meta name="theme-color" content="#1e2b24">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+/* Fontes hospedadas aqui (licença OFL em vendor/fonts/); nenhum pedido a outro domínio. */
+@font-face{font-family:Inter;font-style:normal;font-weight:400 600;font-display:swap;src:url(vendor/fonts/inter-400-latin.woff2) format('woff2')}
+@font-face{font-family:Literata;font-style:normal;font-weight:600;font-display:swap;src:url(vendor/fonts/literata-600-latin.woff2) format('woff2')}
+/* VOICE: calmo, ferramenta de leitura noturna — some quando você só quer ouvir
+   IDEA: uma luminária de leitura que acompanha a linha do livro
+   PICTURE: as próprias páginas do PDF, com a frase atual sob uma faixa âmbar de luz
+   COLOUR and TYPE: barra verde-garrafa, papel cinza-quente, âmbar de lâmpada; Literata + Inter
+   LAYOUT: barra de controles fixa no topo (no celular, no pé da tela), linha "lendo agora", páginas em coluna central,
+           configurações num painel lateral (folha de baixo no celular) */
+:root{color-scheme:light dark;--bg:light-dark(#e6e1d6,#15140f);--bar:light-dark(#1e2b24,#0b100d);--barink:#f2eee4;--barmuted:#a9b5ad;--ink:light-dark(#1c1a16,#ece6da);--muted:light-dark(#6b645a,#a39b8d);--acc:#f2b632;--hl:rgba(242,182,50,.36);--card:light-dark(#fff,#211f19)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+/* ---------- barra superior ---------- */
+.bar{position:sticky;top:0;z-index:10;background:var(--bar);color:var(--barink);box-shadow:0 2px 12px rgba(0,0,0,.25)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px max(3vw,12px);max-width:1240px;margin:0 auto}
+.brand{font:600 20px/1.1 Literata,Georgia,serif;margin-right:8px;white-space:nowrap}
+.ctrl{display:flex;align-items:center;gap:8px 12px;flex:1}
+.btn{min-height:44px;min-width:44px;padding:0 14px;border-radius:10px;border:1px solid #3c4d43;background:#2a3a31;color:var(--barink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn:hover{background:#34473c}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn.play{background:var(--acc);color:#1d1606;border-color:var(--acc);font-weight:600;min-width:110px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn svg{width:20px;height:20px;flex:none}
+.btn.gear{margin-left:auto}
+.grp{display:flex;align-items:center;gap:6px}
+.lbl{font-size:13px;color:var(--barmuted)}
+.num{min-height:44px;width:72px;border-radius:10px;border:1px solid #3c4d43;background:#16201b;color:var(--barink);padding:0 10px;font-size:16px}
+.now{border-top:1px solid #2c3a32;padding:8px max(3vw,12px);max-width:1240px;margin:0 auto;font-size:15px;color:var(--barmuted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now b{color:var(--acc);font-weight:600}
+input[type=file]{display:none}
+.btn[hidden],.upd[hidden]{display:none}
+.upd{border-top:1px solid #2c3a32;padding:6px max(3vw,12px);max-width:1240px;margin:0 auto;font-size:14px;color:var(--barmuted)}
+.upd button{font:inherit;background:none;border:0;color:var(--acc);text-decoration:underline;cursor:pointer;padding:6px 4px;min-height:32px}
+.upd button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media(max-width:900px){.gear .gl{display:none}}
+/* celular: os controles descem para uma barra fixa no pé da tela, perto do polegar */
+@media(max-width:600px){
+  .row{flex-wrap:nowrap;padding:8px 12px}
+  .brand{font-size:18px;margin-right:auto}
+  .ctrl{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bar);padding:10px 12px calc(10px + env(safe-area-inset-bottom));gap:8px;box-shadow:0 -2px 14px rgba(0,0,0,.3);border-top:1px solid #2c3a32}
+  .ctrl .btn{min-height:48px;padding:0 10px}
+  .btn.play{flex:1;min-width:0}
+  .btn.gear{margin-left:0}
+  .grp .pl{display:none}
+  .num{width:56px;min-height:48px;padding:0 6px;text-align:center}
+  .now{padding:6px 12px;font-size:14px}
+}
+
+/* ---------- painel de configurações ---------- */
+dialog.panel{--pbg:light-dark(#f7f3ea,#1b1a15);--line:light-dark(#e0d8c8,#34302a);--field:light-dark(#fff,#26241e);--fline:light-dark(#cfc5b2,#4a453b);
+  padding:0;border:0;margin:0 0 0 auto;width:min(420px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;background:var(--pbg);color:var(--ink);box-shadow:-10px 0 34px rgba(0,0,0,.35)}
+dialog.panel[open]{display:flex;flex-direction:column;animation:entraLado .22s ease-out}
+dialog.panel::backdrop{background:rgba(8,12,10,.45)}
+@keyframes entraLado{from{transform:translateX(40px);opacity:0}}
+@keyframes entraBaixo{from{transform:translateY(60px);opacity:0}}
+.phead{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 22px;background:var(--bar);color:var(--barink);flex:none}
+.phead h2{font:600 20px/1.2 Literata,Georgia,serif;margin:0;flex:1}
+.pbody{flex:1;min-height:0;overflow-y:auto;padding:6px 22px 28px;overscroll-behavior:contain}
+.pbody section{padding:16px 0 10px;border-bottom:1px solid var(--line)}
+.pbody section:last-child{border-bottom:0}
+.pbody h3{font:600 17px/1.3 Literata,Georgia,serif;margin:0 0 8px;color:var(--ink)}
+.field{display:block;margin:12px 0}
+.field>span{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:6px}
+.field output{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.pbody select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--fline);background:var(--field);color:var(--ink);padding:0 10px;font-size:16px}
+.pbody input[type=range]{width:100%;accent-color:var(--acc);min-height:32px;margin:0}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:6px 0;cursor:pointer}
+.opt+.opt{border-top:1px dashed var(--line)}
+.opt>span{font-size:15px;line-height:1.35}
+.opt small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+/* checkbox com cara de chave liga/desliga */
+.sw{appearance:none;margin:0;flex:none;width:48px;height:28px;border-radius:14px;background:light-dark(#c8bfae,#4a453b);position:relative;cursor:pointer;transition:background .15s}
+.sw::before{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fffdf8;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .15s}
+.sw:checked{background:var(--acc)}
+.sw:checked::before{transform:translateX(20px)}
+.sw:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.pnote{font-size:13px;color:var(--muted);margin:10px 0 0}
+@media(max-width:600px){
+  dialog.panel{margin:auto 0 0;width:100vw;height:auto;max-height:88dvh;border-radius:18px 18px 0 0;box-shadow:0 -10px 34px rgba(0,0,0,.35)}
+  dialog.panel[open]{animation-name:entraBaixo}
+  .phead{border-radius:18px 18px 0 0;position:relative;padding-top:18px}
+  .phead::before{content:"";position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#4b5d52}
+  .pbody{padding:4px 18px 24px}
+}
+</style>
+<div class="bar">
+  <div class="row">
+    <span class="brand">Narrador de PDF</span>
+    <button class="btn install" id="install" hidden title="Instalar o app neste aparelho">Instalar</button>
+    <label class="btn" for="file">Abrir PDF</label><input type="file" id="file" accept="application/pdf,.pdf">
+    <div class="ctrl">
+      <button class="btn" id="prev" title="Frase anterior (←)" aria-label="Frase anterior" disabled>⏮</button>
+      <button class="btn play" id="play" disabled>▶ Ouvir</button>
+      <button class="btn" id="next" title="Próxima frase (→)" aria-label="Próxima frase" disabled>⏭</button>
+      <span class="grp"><span class="lbl pl">Pág.</span><input class="num" id="pg" type="number" min="1" value="1" aria-label="Página" disabled><span class="lbl">/ <span id="total">–</span></span></span>
+      <button class="btn gear" id="gear" title="Configurações" aria-label="Configurações" aria-haspopup="dialog" aria-controls="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        <span class="gl">Configurações</span>
+      </button>
+    </div>
+  </div>
+  <div class="upd" id="update" hidden role="status"><span>Nova versão disponível —</span> <button id="updateBtn" type="button">Recarregar</button></div>
+  <div class="now" id="now">Abra um PDF para começar. Dica: clique em qualquer trecho da página para ler a partir dali.</div>
+</div>
+
+<dialog class="panel" id="settings" aria-labelledby="settingsTitle">
+  <div class="phead">
+    <h2 id="settingsTitle">Configurações</h2>
+    <button class="btn" id="settingsClose" aria-label="Fechar configurações" title="Fechar (Esc)">✕</button>
+  </div>
+  <div class="pbody">
+    <section>
+      <h3>Voz</h3>
+      <label class="field"><span>Velocidade <output id="rateV">1.10×</output></span>
+        <input type="range" id="rate" min="0.6" max="2.2" step="0.05" value="1.1"></label>
+      <label class="field"><span>Idioma do livro</span>
+        <select id="lang"><option value="auto">Automático</option><option value="en">Inglês</option><option value="pt">Português</option><option value="es">Espanhol</option><option value="all">Todas as vozes</option></select></label>
+      <label class="field"><span>Voz</span><select id="voice"></select></label>
+    </section>
+    <section>
+      <h3>Leitura</h3>
+      <label class="opt"><span>Seguir leitura<small>Rola a página junto com a voz.</small></span><input type="checkbox" class="sw" id="follow" checked></label>
+      <label class="field"><span>Fórmulas</span>
+        <select id="math"><option value="announce">Avisar e pausar</option><option value="read">Ler símbolos</option><option value="skip">Pular</option></select></label>
+    </section>
+    <section>
+      <h3>O que pular</h3>
+      <label class="opt"><span>Cabeçalho, rodapé e número de página</span><input type="checkbox" class="sw" id="opt-skipHeaders"></label>
+      <label class="opt"><span>Texto dentro de figuras</span><input type="checkbox" class="sw" id="opt-skipFigures"></label>
+      <label class="opt"><span>Ler legendas de figuras</span><input type="checkbox" class="sw" id="opt-readCaptions"></label>
+      <label class="opt"><span>Seção de referências</span><input type="checkbox" class="sw" id="opt-skipReferences"></label>
+      <label class="opt"><span>Citações no texto, como [12] e (Autor, 2020)</span><input type="checkbox" class="sw" id="opt-stripCitations"></label>
+      <label class="field"><span>Títulos de seção</span>
+        <select id="opt-titles"><option value="pause">Ler com pausa</option><option value="read">Ler normal</option><option value="skip">Pular</option></select></label>
+    </section>
+    <section>
+      <h3>Depuração</h3>
+      <label class="opt"><span>Mostrar o que foi pulado<small>Pinta de cinza na página o trecho que a voz não lê.</small></span><input type="checkbox" class="sw" id="opt-showSkipped"></label>
+    </section>
+  </div>
+</dialog>
+
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:24px max(3vw,12px) 40vh}
+.drop{max-width:720px;margin:6vh auto;border:2px dashed light-dark(#b8ae9c,#4a4436);border-radius:20px;padding:56px 24px;text-align:center;background:light-dark(#efebe2,#1c1a14);cursor:pointer}
+.drop.over{border-color:var(--acc);background:light-dark(#f6ecd2,#2a2414)}
+.drop h1{font:600 clamp(28px,4vw,40px)/1.1 Literata,Georgia,serif;margin:18px 0 10px;text-wrap:balance}
+.drop p{color:var(--muted);margin:6px auto;max-width:52ch}
+.drop svg{width:150px;height:auto}
+#pages{display:flex;flex-direction:column;align-items:center;gap:18px}
+.page{position:relative;background:var(--card);box-shadow:0 2px 14px rgba(0,0,0,.18);cursor:text}
+.page canvas{display:block;width:100%;height:100%}
+.hls{position:absolute;inset:0;pointer-events:none}
+.hls div{position:absolute;background:var(--hl);border-radius:3px;mix-blend-mode:multiply;transition:opacity .2s}
+:root[data-theme=dark] .hls div{mix-blend-mode:normal}
+.pn{position:absolute;right:-34px;top:4px;font-size:13px;color:var(--muted)}
+@media(max-width:900px){.pn{right:6px;top:auto;bottom:4px}}
+.err{color:#c0392b}
+.skipbox{position:absolute;background:rgba(120,120,120,.35);outline:1px dashed #777;pointer-events:auto;cursor:help}
+.tip{max-width:720px;margin:0 auto 24px;padding:18px 22px;border-radius:14px;background:light-dark(#fbf3dc,#2a2414);border:1px solid #e3c26b}
+.tip h2{font:600 20px/1.2 Literata,Georgia,serif;margin:0 0 8px}.tip p{margin:6px 0}
+</style>
+<main class="wrap">
+  <div class="drop" id="drop">
+    <svg viewBox="0 0 160 110" aria-hidden="true">
+      <path d="M80 22 C60 10 30 10 12 16 V96 C30 90 60 90 80 102 Z" fill="#e9dfc9" stroke="#8a7c62" stroke-width="2"/>
+      <path d="M80 22 C100 10 130 10 148 16 V96 C130 90 100 90 80 102 Z" fill="#f4ecda" stroke="#8a7c62" stroke-width="2"/>
+      <g stroke="#b3a68a" stroke-width="3" stroke-linecap="round"><path d="M24 34h44M24 46h40M24 58h44M24 70h30M92 34h44M92 70h40M92 82h34"/></g>
+      <rect x="88" y="51" width="52" height="11" rx="3" fill="#f2b632" opacity=".7"/>
+      <path d="M96 57h36" stroke="#8a6a1a" stroke-width="3" stroke-linecap="round"/>
+      <g fill="none" stroke="#f2b632" stroke-width="3" stroke-linecap="round"><path d="M150 44q6 12 0 24"/><path d="M156 38q10 18 0 36"/></g>
+    </svg>
+    <h1>Solte o seu PDF aqui</h1>
+    <p>Ou clique para escolher o arquivo. Ele é aberto só no seu navegador, nada é enviado para lugar nenhum.</p>
+    <p>A voz lê frase por frase, destaca o trecho e rola a página junto, para você acompanhar fórmulas e figuras.</p>
+  </div>
+  <div class="tip" id="tip" hidden>
+    <h2>Sem voz no idioma do livro?</h2>
+    <p>As vozes vêm do navegador ou do sistema, não da página. Se só aparecem vozes em português, provavelmente você está abrindo pelo app do Claude, que só enxerga as vozes instaladas no Windows ou no Mac.</p>
+    <p><b>Mais fácil e com as vozes mais naturais:</b> abra este mesmo link no <b>Microsoft Edge</b>. Ele traz dezenas de vozes neurais online, como "Microsoft Aria/Guy/Jenny Online (Natural) – English (United States)". No Chrome também aparecem "Google US English" e "Google UK English".</p>
+    <p><b>Ou instale uma voz no sistema:</b> no Windows, vá em Configurações → Hora e idioma → Fala → Adicionar vozes → Inglês. No Mac, vá em Ajustes → Acessibilidade → Conteúdo Falado → Voz do Sistema → Gerenciar Vozes.</p>
+  </div>
+  <div id="pages"></div>
+</main>
+
+<script src="vendor/pdfjs/pdf.min.js"></script>
+<script type="module" src="src/ui/app.js"></script>
+</body>
+</html>
