@@ -108,8 +108,6 @@ function loadVoices() {
   settings.voice = sel.value;
   $('#tip').hidden = !missing;
   if (missing && !playing) nowEl.textContent = 'Este navegador não tem nenhuma voz nesse idioma. Veja as opções no fim da página.';
-  updateVoiceNote();
-  updateOffer();
 }
 
 // ---------- vozes do Narrador: download ----------
@@ -127,13 +125,10 @@ async function downloadVoice(id) {
   downloading = id;
   const show = (loaded, total) => {
     const pct = total ? Math.floor(loaded / total * 100) : 0;
-    const t = 'Baixando a voz ' + v.label + '… ' + pct + '% (uma vez só)';
+    const t = 'Baixando a voz ' + v.label + '… ' + pct + '%';
     updateVoiceNote(t);
-    $('#offerText').textContent = t;
-    if (!playing) nowEl.textContent = t;
   };
   show(0, 1);
-  $('#offerBtn').disabled = true;
   try {
     await neural.download(id, show);
     downloading = null;
@@ -141,33 +136,15 @@ async function downloadVoice(id) {
     store.set('voice_' + wantLang(), id);
     saveSettings();
     loadVoices();
-    if (!playing) nowEl.textContent = 'Voz ' + v.label + ' pronta. Aperte Ouvir.';
+    updateVoiceNote();
     restartSentence();
     return true;
   } catch (e) {
     downloading = null;
     $('#voice').value = settings.voice;
-    updateVoiceNote('Não consegui baixar a voz (' + e.message + '). Confira a internet e tente de novo.');
-    $('#offerText').textContent = 'Não consegui baixar a voz. Confira a internet e tente de novo.';
+    updateVoiceNote('Não consegui baixar a voz. Confira a internet e tente de novo.');
     return false;
-  } finally {
-    $('#offerBtn').disabled = false;
   }
-}
-
-// Oferta (uma vez por idioma): se ainda não há voz do Narrador baixada para o idioma do PDF.
-function updateOffer() {
-  const bar = $('#offer');
-  if (!bar) return;
-  const lg = wantLang();
-  const v = NEURAL_VOICES.find(x => x.lang.toLowerCase().startsWith(lg));
-  const has = NEURAL_VOICES.some(x => x.lang.toLowerCase().startsWith(lg) && neural.isDownloaded(x.id));
-  const show = !!(doc && neural.available && v && !has && !store.get('offer_no_' + lg));
-  if (show && !downloading) {
-    $('#offerText').textContent = 'Voz mais natural: ' + v.label + ' (' + v.mb + ' MB, baixa uma vez).';
-    bar.dataset.voice = v.id;
-  }
-  bar.hidden = !show && !downloading;
 }
 
 function detectLang(t) {
@@ -204,13 +181,7 @@ $('#voice').addEventListener('change', () => {
   updateVoiceNote();
   restartSentence();
 });
-$('#offerBtn').addEventListener('click', async () => {
-  if (await downloadVoice($('#offer').dataset.voice)) $('#offer').hidden = true;
-});
-$('#offerNo').addEventListener('click', () => {
-  store.set('offer_no_' + wantLang(), '1');
-  $('#offer').hidden = true;
-});
+
 $('#math').value = settings.math;
 $('#math').addEventListener('change', () => { settings.math = $('#math').value; saveSettings(); if (shown && shown.math) restartSentence(); });
 $('#follow').checked = settings.follow;

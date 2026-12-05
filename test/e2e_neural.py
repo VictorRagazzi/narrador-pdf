@@ -1,6 +1,6 @@
 # test/e2e_neural.py
 # Voz do Narrador (Piper) no Chrome de verdade, com áudio real:
-#   oferta de download -> download com progresso -> lê com o <audio> -> silêncio curto entre frases
+#   download pelo painel, com progresso só ali -> lê com o <audio> -> silêncio curto entre frases
 #   -> mudar a velocidade durante a leitura -> funciona offline (motor e modelo no cache)
 # O modelo pt_BR-faber-medium (63 MB) é baixado uma vez para fixtures/vozes/ e servido no lugar do
 # Hugging Face (rápido e sem depender da rede nas próximas vezes).
@@ -101,14 +101,19 @@ with sync_playwright() as p:
         pg.wait_for_function("!document.querySelector('#play').disabled && document.title.startsWith('demo-pt')", timeout=30000)
 
     pick(demo)
-    pg.wait_for_selector('#offer:not([hidden])', timeout=10000)
-    check('oferece a voz do Narrador ao abrir um PDF em português', 'Faber' in pg.inner_text('#offerText'), pg.inner_text('#offerText'))
+    check('nenhuma oferta de voz fora do painel', pg.query_selector('#offer') is None)
 
-    # download
-    pg.click('#offerBtn')
-    pg.wait_for_function("document.querySelector('#voice').value === 'narrador:faber'", timeout=120000)
-    check('depois do download, a voz escolhida é a do Narrador', True)
-    check('barra da oferta some', pg.is_hidden('#offer'))
+    # download pelo painel (único lugar onde a voz aparece)
+    pg.click('#gear')
+    label = pg.evaluate("document.querySelector('#voice option[value=\"narrador:faber\"]').textContent")
+    check('voz não baixada mostra o tamanho na lista', '63 MB' in label, label)
+    pg.select_option('#voice', 'narrador:faber')
+    pg.wait_for_function("document.querySelector('#voiceNote').textContent.includes('Baixando')", timeout=10000)
+    check('progresso aparece só no painel', 'Baixando' not in pg.inner_text('#now'), pg.inner_text('#now'))
+    pg.wait_for_function("window.narrador.settings.voice === 'narrador:faber'", timeout=120000)
+    check('depois do download, a voz escolhida é a do Narrador', pg.evaluate("document.querySelector('#voice').value") == 'narrador:faber')
+    check('nota some depois do download', pg.inner_text('#voiceNote').strip() == '', pg.inner_text('#voiceNote'))
+    pg.keyboard.press('Escape')
     opts = pg.evaluate("[...document.querySelectorAll('#voice optgroup')].map(g => g.label + ': ' + [...g.children].map(o => o.textContent).join(' | '))")
     check('lista separa vozes do Narrador e do aparelho', len(opts) == 2 and 'Narrador' in opts[0], opts)
 
