@@ -37,7 +37,7 @@ licença livre: Faber e Cadu (pt-BR, CC0) e Linda/LJSpeech (en-US, domínio púb
 `<audio>`, então o celular mostra controles de mídia e continua tocando com a tela apagada. A frase seguinte
 é gerada enquanto a atual toca.
 
-**Licença:** o fonetizador inclui o espeak-ng, GPL-3.0 (ver `vendor/piper/LICENSE.txt`).
+O fonetizador inclui o espeak-ng, GPL-3.0 (ver `vendor/piper/LICENSE.txt`).
 
 **Vozes do aparelho:** vêm do navegador (Web Speech), não do app. O Microsoft Edge traz as vozes neurais
 "Natural" da Microsoft (Aria, Guy, Jenny…), as mais agradáveis para ouvir um livro; o Chrome tem as
@@ -203,3 +203,17 @@ bloqueado) e usa a hospedagem própria:
    guarda o app; o modelo teria cache próprio). A voz do sistema continua como alternativa.
 3. Gerar o áudio da próxima frase enquanto a atual toca (alvo: no máximo 300 ms de silêncio entre
    frases numa GPU de 6 GB).
+
+## Licença
+
+Copyright (C) 2026 Victor Ragazzi
+
+Este programa é software livre: você pode redistribuí-lo e/ou modificá-lo sob os termos da
+GNU General Public License, publicada pela Free Software Foundation, na versão 3 da licença ou
+(a seu critério) qualquer versão posterior. Ele é distribuído na esperança de ser útil, mas SEM
+NENHUMA GARANTIA. Veja o arquivo [LICENSE](LICENSE).
+
+Componentes de terceiros mantêm as próprias licenças: pdf.js (Apache-2.0, `vendor/pdfjs/LICENSE`),
+fontes Inter e Literata (OFL, `vendor/fonts/`), onnxruntime-web (MIT, `vendor/onnxruntime/LICENSE.txt`),
+piper-phonemize (MIT) e espeak-ng (GPL-3.0, `vendor/piper/LICENSE.txt`). Vozes: Faber e Cadu (CC0),
+LJSpeech (domínio público).
