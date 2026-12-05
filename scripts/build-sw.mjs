@@ -13,7 +13,7 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const TEXT = /\.(html|js|json|webmanifest|svg|txt|css)$/;
 
 // Arquivos publicados (os mesmos de .github/workflows/pages.yml), menos o próprio sw.js.
-const ROOT_FILES = ['index.html', 'manifest.webmanifest'];
+const ROOT_FILES = ['index.html', 'manifest.webmanifest', 'privacidade.html'];
 const DIRS = ['src', 'vendor', 'icons'];
 
 function walk(dir) {

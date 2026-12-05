@@ -32,7 +32,7 @@ jobs:
       - name: Montar a pasta do site
         run: |
           mkdir _site
-          cp -r index.html manifest.webmanifest sw.js src vendor icons _site/
+          cp -r index.html manifest.webmanifest privacidade.html sw.js src vendor icons _site/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

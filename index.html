@@ -104,6 +104,17 @@ dialog.panel::backdrop{background:rgba(10,9,8,.45)}
 .sw:checked::before{transform:translateX(20px);background:#1c1a18}
 .sw:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .pnote{font-size:13px;color:var(--muted);margin:12px 0 0}
+.pnote a{color:var(--ink);text-underline-offset:3px}
+.pnote a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* diálogo pequeno (senha do PDF) */
+dialog.mini{border:1px solid var(--line);border-radius:16px;padding:24px;width:min(380px,calc(100vw - 32px));background:var(--surface);color:var(--ink)}
+dialog.mini[open]{animation:entraBaixo .2s var(--ease)}
+dialog.mini::backdrop{background:rgba(10,9,8,.45)}
+dialog.mini h2{font:500 18px/1.2 Inter,system-ui,sans-serif;margin:0 0 8px}
+dialog.mini p{font-size:14px;color:var(--ink2);margin:0 0 16px;overflow-wrap:anywhere}
+dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);padding:0 12px;font-size:15px}
+.mbtns{display:flex;flex-direction:row-reverse;gap:8px;margin-top:16px}
+.mbtns .btn.play{padding:0 16px}
 @media(max-width:600px){
   dialog.panel{margin:auto 0 0;width:100vw;height:auto;max-height:88dvh;border:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0}
   dialog.panel[open]{animation-name:entraBaixo}
@@ -165,7 +176,24 @@ dialog.panel::backdrop{background:rgba(10,9,8,.45)}
       <h3>Depuração</h3>
       <label class="opt"><span>Mostrar o que foi pulado<small>Pinta de cinza na página o trecho que a voz não lê.</small></span><input type="checkbox" class="sw" id="opt-showSkipped"></label>
     </section>
+    <section>
+      <h3>Sobre</h3>
+      <p class="pnote">O PDF é aberto só no seu aparelho e nunca é enviado. <a href="privacidade.html" target="_blank" rel="noopener">Política de privacidade</a></p>
+    </section>
   </div>
+</dialog>
+
+<dialog class="mini" id="pwd" aria-labelledby="pwdTitle">
+  <form method="dialog">
+    <h2 id="pwdTitle">PDF protegido</h2>
+    <p id="pwdMsg"></p>
+    <input type="password" id="pwdInput" autocomplete="off" aria-label="Senha do PDF">
+    <div class="mbtns">
+      <!-- "Abrir" vem primeiro no DOM: é ele que o Enter aciona; a ordem visual é invertida no CSS -->
+      <button class="btn play" value="ok">Abrir</button>
+      <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+    </div>
+  </form>
 </dialog>
 
 <style>

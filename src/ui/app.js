@@ -44,6 +44,9 @@ let token = 0;
 let lastHl = -1;
 let fileKey = null;
 let bookLang = 'pt';
+let speakingNow = false; // o laço está esperando a voz terminar uma frase
+let voiceErrors = 0;     // erros da voz seguidos
+let lastVoiceError = '';
 
 // ---------- vozes ----------
 function wantLang() { return settings.lang === 'auto' ? bookLang : settings.lang; }
@@ -138,13 +141,20 @@ async function openFile(f) {
   if (!f || !pdfjs) return;
   pause();
   nowEl.textContent = 'Abrindo ' + f.name + '…';
+  let gaveUp = false; // a pessoa cancelou o pedido de senha
   try {
     const buf = await f.arrayBuffer();
     // Sem OffscreenCanvas o pdf.js entrega as imagens com os pixels (img.data) em vez de ImageBitmap:
     // extract.js precisa deles para achar figuras nas traduções (imagem de fundo com texto por cima).
-    doc = await pdfjs.getDocument({ data: buf, isOffscreenCanvasSupported: false }).promise;
+    const task = pdfjs.getDocument({ data: buf, isOffscreenCanvasSupported: false });
+    // PDF protegido: pede a senha (reason 2 = senha errada) até acertar ou cancelar.
+    task.onPassword = async (give, reason) => {
+      const pw = await askPassword(f.name, reason === pdfjs.PasswordResponses.INCORRECT_PASSWORD);
+      if (pw === null) { gaveUp = true; task.destroy(); } else give(pw);
+    };
+    doc = await task.promise;
   } catch (e) {
-    nowEl.textContent = 'Não consegui abrir esse arquivo: ' + e.message;
+    nowEl.textContent = gaveUp ? 'Abertura cancelada: o PDF pede senha.' : openErrorText(e);
     return;
   }
   ctx = createContext(pdfjs, doc, settings);
@@ -184,6 +194,7 @@ async function openFile(f) {
   cur = { p: 0, s: 0 };
   fileKey = 'pos_' + f.name + '_' + doc.numPages;
   document.title = f.name.replace(/\.pdf$/i, '') + ' · Narrador';
+  setMediaTitle(f.name.replace(/\.pdf$/i, ''));
 
   // idioma do livro pelas primeiras páginas
   try {
@@ -205,6 +216,29 @@ async function openFile(f) {
   } else {
     nowEl.textContent = f.name + ' · ' + doc.numPages + ' páginas. Clique num trecho ou aperte Ouvir.';
   }
+}
+
+function openErrorText(e) {
+  const n = e && e.name;
+  if (n === 'InvalidPDFException') return 'Esse arquivo não é um PDF válido ou está corrompido.';
+  if (n === 'MissingPDFException') return 'Não achei o arquivo. Ele foi movido ou apagado?';
+  if (n === 'PasswordException') return 'Esse PDF pede senha.';
+  return 'Não consegui abrir esse arquivo (' + ((e && e.message) || 'erro desconhecido') + ').';
+}
+
+// Pede a senha num <dialog>; devolve a senha ou null se a pessoa cancelar.
+function askPassword(name, wrong) {
+  const dlg = $('#pwd');
+  const input = $('#pwdInput');
+  $('#pwdMsg').textContent = wrong ? 'Senha incorreta. Tente de novo.' : '"' + name + '" é protegido por senha.';
+  $('#pwdMsg').classList.toggle('err', wrong);
+  input.value = '';
+  return new Promise(resolve => {
+    dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok' ? input.value : null), { once: true });
+    dlg.returnValue = '';
+    dlg.showModal();
+    input.focus();
+  });
 }
 
 // Proporção altura/largura típica do livro (mediana das páginas 1, do meio e 2),
@@ -330,8 +364,8 @@ async function speakLoop() {
     }
     if (cur.p >= pages.length) {
       pause();
-      nowEl.textContent = skipped > 3
-        ? 'Não achei mais texto. Se o PDF for escaneado (imagem), ele não tem texto para ler.'
+      nowEl.textContent = voiceErrors ? voiceErrorText(lastVoiceError)
+        : skipped > 3 ? 'Não achei mais texto. Se o PDF for escaneado (imagem), ele não tem texto para ler.'
         : 'Fim do documento.';
       cur = { p: pages.length - 1, s: 0 };
       return;
@@ -349,10 +383,21 @@ async function speakLoop() {
       else if (settings.math === 'announce') { txt = wantLang() === 'en' ? 'formula' : 'fórmula'; after = 1500; }
     }
     if (txt) {
+      speakingNow = true;
       try {
         await tts.speak(txt, { voice: settings.voice, rate: settings.rate, lang: wantLang() === 'en' ? 'en-US' : 'pt-BR' });
+        voiceErrors = 0;
       } catch (e) {
-        after = 200; // erro da voz: segue para a próxima frase
+        // Um erro isolado: segue para a próxima frase. Vários seguidos: a voz não está funcionando.
+        after = 200;
+        lastVoiceError = e.message;
+        if (my === token && ++voiceErrors >= 3) {
+          pause();
+          nowEl.textContent = voiceErrorText(e.message);
+          return;
+        }
+      } finally {
+        speakingNow = false;
       }
     }
     if (my !== token) return;
@@ -372,11 +417,21 @@ function setPlayBtn() {
   b.title = (playing ? 'Pausar' : 'Ouvir') + ' (espaço)';
 }
 
+function voiceErrorText(code) {
+  if (code === 'not-allowed') return 'O navegador bloqueou a voz. Toque em Ouvir de novo.';
+  if (code === 'network') return 'A voz escolhida precisa de internet. Escolha uma voz local nas configurações.';
+  if (code === 'voice-unavailable' || code === 'language-unavailable') return 'Essa voz não está disponível. Escolha outra nas configurações.';
+  return 'A voz parou de funcionar (' + (code || 'erro') + '). Tente outra voz nas configurações.';
+}
+
 function play() {
   if (!doc || !tts.available) return;
   playing = true;
+  voiceErrors = 0;
   setPlayBtn();
   tts.cancel();
+  keepScreenOn(true);
+  setMediaState();
   speakLoop();
 }
 
@@ -385,6 +440,59 @@ function pause() {
   token++;
   tts.cancel();
   setPlayBtn();
+  keepScreenOn(false);
+  setMediaState();
+}
+
+// ---------- celular: tela acesa, controles de mídia, retomar ao voltar ----------
+// A voz do navegador para quando a tela apaga ou o app sai da frente (Android e iOS).
+// Enquanto toca, pedimos para a tela ficar acesa; se mesmo assim a fala travar, retomamos a frase.
+let wakeLock = null;
+async function keepScreenOn(on) {
+  if (!('wakeLock' in navigator)) return;
+  try {
+    if (on && !wakeLock && document.visibilityState === 'visible') {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+      if (!playing) keepScreenOn(false); // pausou enquanto o pedido estava pendente
+    } else if (!on && wakeLock) {
+      const w = wakeLock;
+      wakeLock = null;
+      await w.release();
+    }
+  } catch (e) { /* recusado (bateria fraca, sem permissão): segue sem */ }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !playing) return;
+  keepScreenOn(true); // o sistema solta o pedido quando a página some
+  if (tts.wake) tts.wake();
+  // Se a frase foi morta em segundo plano, a promessa da fala nunca termina: recomeça a frase atual.
+  setTimeout(() => {
+    if (playing && speakingNow && tts.busy && !tts.busy()) seek(cur.p, cur.s);
+  }, 400);
+});
+
+const media = 'mediaSession' in navigator ? navigator.mediaSession : null;
+function setMediaTitle(title) {
+  if (!media || !window.MediaMetadata) return;
+  try {
+    media.metadata = new MediaMetadata({
+      title, artist: 'Narrador de PDF',
+      artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
+    });
+  } catch (e) { /* navegador sem suporte completo */ }
+}
+function setMediaState() {
+  if (media) media.playbackState = playing ? 'playing' : doc ? 'paused' : 'none';
+}
+if (media) {
+  const on = (action, fn) => { try { media.setActionHandler(action, fn); } catch (e) { /* ação não suportada */ } };
+  on('play', () => play());
+  on('pause', () => pause());
+  on('stop', () => pause());
+  on('previoustrack', () => step(-1));
+  on('nexttrack', () => step(1));
 }
 
 async function seek(p, s) {
@@ -438,7 +546,11 @@ async function clickPage(i, ev) {
 }
 
 // ---------- eventos ----------
-$('#file').addEventListener('change', e => openFile(e.target.files[0]));
+$('#file').addEventListener('change', e => {
+  const f = e.target.files[0];
+  e.target.value = ''; // sem isso, escolher o mesmo arquivo de novo não dispara 'change'
+  openFile(f);
+});
 $('#drop').addEventListener('click', () => $('#file').click());
 $('#play').addEventListener('click', () => (playing ? pause() : play()));
 $('#prev').addEventListener('click', () => step(-1));

@@ -5,6 +5,8 @@
 //   speak(text, {voice, rate, lang}) -> Promise que resolve quando termina de falar
 //   cancel()                      -> para imediatamente (a Promise pendente resolve com 'cancelado')
 //   onVoicesChanged(fn)
+//   busy()                        -> true se há fala em andamento (opcional)
+//   wake()                        -> retoma a fala pausada pelo sistema (opcional)
 
 export function createWebSpeech() {
   const synth = window.speechSynthesis;
@@ -55,5 +57,15 @@ export function createWebSpeech() {
     if (synth) synth.addEventListener('voiceschanged', fn);
   }
 
-  return { available: !!synth, listVoices, speak, cancel, onVoicesChanged };
+  // Há uma frase em andamento de verdade (falando, na fila ou pausada pelo sistema)?
+  function busy() {
+    return !!synth && (synth.speaking || synth.pending);
+  }
+
+  // iOS/Safari pausa a fala quando o app vai para segundo plano; ao voltar, despausa.
+  function wake() {
+    if (synth && synth.paused) synth.resume();
+  }
+
+  return { available: !!synth, listVoices, speak, cancel, onVoicesChanged, busy, wake };
 }

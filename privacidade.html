@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacidade · Narrador de PDF</title>
+<meta name="theme-color" content="#fdfbf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1a18" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Inter;font-style:normal;font-weight:400 600;font-display:swap;src:url(vendor/fonts/inter-400-latin.woff2) format('woff2')}
+@font-face{font-family:Literata;font-style:normal;font-weight:600;font-display:swap;src:url(vendor/fonts/literata-600-latin.woff2) format('woff2')}
+:root{color-scheme:light dark;--bg:light-dark(#ebe7de,#151412);--surface:light-dark(#fdfbf7,#1c1a18);--line:light-dark(rgba(31,27,22,.12),rgba(239,233,222,.1));--ink:light-dark(#1f1b16,#efe9de);--ink2:light-dark(#5e554a,#aaa398);--muted:light-dark(#756c60,#8a847a);--acc:#f2b632;--focus:light-dark(#8a5a00,#f2b632)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif}
+main{max-width:680px;margin:0 auto;padding:48px max(5vw,20px) 80px}
+article{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:40px max(4vw,24px)}
+h1{font:600 clamp(26px,4vw,34px)/1.2 Literata,Georgia,serif;margin:0 0 8px;text-wrap:balance}
+.date{color:var(--muted);font-size:14px;margin:0 0 32px}
+h2{font:500 17px/1.4 Inter,system-ui,sans-serif;margin:32px 0 8px}
+p,li{color:var(--ink2);text-wrap:pretty}
+ul{padding-left:20px}
+li{margin:4px 0}
+b{color:var(--ink);font-weight:500}
+.lead{border-left:2px solid var(--acc);padding-left:16px;color:var(--ink)}
+a{color:var(--ink);text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.back{display:inline-block;margin-bottom:24px;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← Voltar ao Narrador de PDF</a>
+  <article>
+    <h1>Política de privacidade</h1>
+    <p class="date">Atualizada em 5 de dezembro de 2026</p>
+
+    <p class="lead">O Narrador de PDF não tem servidor, conta nem rastreamento. O seu PDF é aberto no seu aparelho e não é enviado para nós nem para ninguém.</p>
+
+    <h2>O que acontece com o seu PDF</h2>
+    <p>O arquivo é lido pelo navegador, no seu aparelho. O app não faz upload dele, não guarda uma cópia e não manda o conteúdo para nenhum servidor nosso, porque não temos servidor.</p>
+
+    <h2>O que fica guardado no seu aparelho</h2>
+    <p>Para lembrar das suas escolhas, o app guarda no armazenamento local do navegador:</p>
+    <ul>
+      <li>as configurações (velocidade, voz, o que pular);</li>
+      <li>onde você parou em cada PDF, identificado pelo <b>nome do arquivo</b> e pelo número de páginas;</li>
+      <li>uma cópia do próprio app, para ele funcionar sem internet.</li>
+    </ul>
+    <p>Esses dados não saem do aparelho. Para apagá-los, limpe os dados do site nas configurações do navegador ou desinstale o app.</p>
+
+    <h2>A voz</h2>
+    <p>A leitura usa as vozes do seu navegador ou do sistema. As vozes <b>locais</b> funcionam no aparelho. Algumas vozes são <b>online</b>, como as "Google" no Chrome e as "Online (Natural)" da Microsoft no Edge: com elas, o navegador envia o texto de cada frase para o serviço de voz da Google ou da Microsoft, sob a política de privacidade dessas empresas. Se o documento for sigiloso, escolha uma voz local nas configurações.</p>
+
+    <h2>O que não fazemos</h2>
+    <ul>
+      <li>Não usamos cookies, analytics nem anúncios.</li>
+      <li>Não pedimos cadastro, e-mail nem qualquer dado pessoal.</li>
+      <li>O app não faz pedidos a outros sites: o leitor de PDF e as fontes vêm junto com ele.</li>
+    </ul>
+
+    <h2>Hospedagem</h2>
+    <p>O site é servido pelo GitHub Pages. Como qualquer servidor web, o GitHub pode registrar dados técnicos do acesso (como o endereço IP) quando você abre o site, segundo a política de privacidade do GitHub. Esses registros não incluem os seus PDFs.</p>
+
+    <h2>Contato</h2>
+    <p>Dúvidas ou problemas: abra uma <a href="https://github.com/VictorRagazzi/narrador-pdf/issues" rel="noopener">issue no repositório do projeto</a>.</p>
+  </article>
+</main>
+</body>
+</html>

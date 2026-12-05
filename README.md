@@ -3,7 +3,8 @@
 Lê livros e artigos em PDF em voz alta, frase por frase, destacando o trecho e rolando a página
 para você acompanhar fórmulas e figuras. O PDF nunca sai do aparelho.
 
-Versão publicada (protótipo): https://claude.ai/artifact/CbGGmnWHGUComZxEjtawBZ
+App: https://victorragazzi.github.io/narrador-pdf/ · [Privacidade](https://victorragazzi.github.io/narrador-pdf/privacidade.html)
+Protótipo antigo (artifact): https://claude.ai/artifact/CbGGmnWHGUComZxEjtawBZ
 Requisitos v1: https://claude.ai/artifact/1QhdBnBHMjQM6U53cbUqqu
 
 ## Rodar localmente
@@ -20,7 +21,7 @@ python3 -m http.server 8000
 `npm install` só é preciso para rodar os testes (o `pdfjs-dist` do `node_modules` é usado pelo Node).
 O service worker só liga em `https` ou `localhost`.
 
-Se mudar qualquer arquivo do app (`index.html`, `src/`, `vendor/`, `icons/`, manifest), rode
+Se mudar qualquer arquivo do app (`index.html`, `privacidade.html`, `src/`, `vendor/`, `icons/`, manifest), rode
 `npm run build-sw`: ele reescreve em `sw.js` a lista de arquivos do pré-cache e a versão (um hash do
 conteúdo). `npm test` falha se `sw.js` estiver desatualizado, e o workflow de publicação também
 roda o script antes de publicar.
@@ -50,7 +51,7 @@ Todas as URLs são relativas, então funciona em subcaminho (`/narrador-pdf/`).
 3. No GitHub: Settings → Pages → Build and deployment → Source: **GitHub Actions**.
 4. O workflow `.github/workflows/pages.yml` roda a cada push na `main` (ou manualmente em
    Actions → "Publicar no GitHub Pages" → Run workflow) e publica só `index.html`, manifest,
-   `sw.js`, `src/`, `vendor/` e `icons/`.
+   `privacidade.html`, `sw.js`, `src/`, `vendor/` e `icons/`.
 5. Endereço: `https://<usuario>.github.io/narrador-pdf/`.
 
 Os ícones (`icons/`) vêm de `icons/icon.svg` e `icons/icon-maskable.svg`; para regerar os PNG:
@@ -60,6 +61,7 @@ Os ícones (`icons/`) vêm de `icons/icon.svg` e `icons/icon-maskable.svg`; para
 
 ```
 index.html              marcação e CSS
+privacidade.html        política de privacidade (link no painel; exigida pela Play Store)
 src/
   extract.js            PDF -> pedaços de texto com posição, fonte, negrito + lista de desenho (ops)
   layout.js             pedaços -> linhas (blocos) na ordem de leitura; detecta 2 colunas
@@ -85,6 +87,8 @@ test/
   e2e_layout.py         páginas de tamanhos diferentes e figuras de tradução, no navegador
   e2e_pwa.py            manifest, ícones, service worker, sem pedidos externos, uso offline
   check-sw.mjs          falha se a lista de pré-cache do sw.js estiver desatualizada
+  e2e_robust.py         PDF com senha, arquivo inválido, voz falhando, fala travada em 2º plano
+                        (não precisa de fixtures; o PDF com senha vem de make_locked_pdf.py)
 index.html / manifest.webmanifest / sw.js / icons/ / vendor/   PWA (pdf.js e fontes locais)
 scripts/
   build-sw.mjs          reescreve lista e versão do pré-cache em sw.js
@@ -113,6 +117,7 @@ node test/report.mjs darwiche 28-35        # só algumas páginas
 python3 test/e2e.py fixtures/trace-paper.pdf 1 4
 python3 test/e2e_c.py
 python3 test/e2e_pwa.py
+python3 test/e2e_robust.py
 ```
 
 Os testes ponta a ponta precisam de `pip install playwright` e de um Chrome ou Edge instalado

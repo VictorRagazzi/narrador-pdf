@@ -17,7 +17,7 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 
 
-srv = socketserver.TCPServer(('127.0.0.1', 0), functools.partial(QuietHandler, directory=ROOT))
+srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(QuietHandler, directory=ROOT))
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 
@@ -94,7 +94,8 @@ with sync_playwright() as p:
     # tradução (imagem de fundo com texto por cima): o texto da Figura 1 tem que ser pulado também
     # no navegador, não só no Node (o mapa de tinta depende dos pixels das imagens).
     pg.set_input_files('#file', os.path.join(ROOT, 'fixtures', 'PT-BR Chain-of-Thought Prompting Elicits Reasoning - 2023.pdf'))
-    pg.wait_for_function("!document.querySelector('#play').disabled", timeout=60000)
+    # #play já está habilitado pelo PDF anterior: espera o novo de verdade (o título da aba muda no fim da abertura)
+    pg.wait_for_function("document.title.startsWith('PT-BR Chain-of-Thought')", timeout=60000)
     pg.evaluate('window.narrador.applyViewSettings({ showSkipped: true })')
     pg.evaluate("document.querySelectorAll('.page')[0].scrollIntoView()")
     try:
