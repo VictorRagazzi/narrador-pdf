@@ -28,7 +28,18 @@ roda o script antes de publicar.
 
 ## Vozes
 
-As vozes vêm do navegador (Web Speech), não do app. O Microsoft Edge traz as vozes neurais
+**Vozes do Narrador** (`src/tts/neural.js` + `neural-worker.js`): Piper, neural, geradas no aparelho em
+WebAssembly (onnxruntime-web 1.18 + fonetizador espeak-ng em `vendor/onnxruntime/` e `vendor/piper/`,
+montados por `python scripts/vendor-voice.py`). Os modelos (~63 MB cada) vêm de
+`huggingface.co/rhasspy/piper-voices` (tag `v1.0.0`) quando a pessoa escolhe a voz e ficam no Cache
+Storage (`narrador-vozes-v1`); o motor também fica nesse cache, fora do pré-cache do app. Só vozes de
+licença livre: Faber e Cadu (pt-BR, CC0) e Linda/LJSpeech (en-US, domínio público). O áudio sai por um
+`<audio>`, então o celular mostra controles de mídia e continua tocando com a tela apagada. A frase seguinte
+é gerada enquanto a atual toca.
+
+**Licença:** o fonetizador inclui o espeak-ng, GPL-3.0 (ver `vendor/piper/LICENSE.txt`).
+
+**Vozes do aparelho:** vêm do navegador (Web Speech), não do app. O Microsoft Edge traz as vozes neurais
 "Natural" da Microsoft (Aria, Guy, Jenny…), as mais agradáveis para ouvir um livro; o Chrome tem as
 vozes do Google e as do sistema. Instaladas ou não, aparecem no painel de configurações.
 
@@ -99,6 +110,7 @@ test/
   e2e_layout.py         páginas de tamanhos diferentes e figuras de tradução, no navegador
   e2e_pwa.py            manifest, ícones, service worker, sem pedidos externos, uso offline
   check-sw.mjs          falha se a lista de pré-cache do sw.js estiver desatualizada
+  e2e_neural.py         voz do Narrador: download, áudio real, silêncio entre frases, offline
   e2e_robust.py         PDF com senha, arquivo inválido, voz falhando, fala travada em 2º plano
                         (não precisa de fixtures; o PDF com senha vem de make_locked_pdf.py)
 index.html / manifest.webmanifest / sw.js / icons/ / vendor/   PWA (pdf.js e fontes locais)

@@ -1,17 +1,30 @@
 // ui/app.js
 // Interface: abre o PDF, desenha as páginas, toca as frases e controla destaque/rolagem.
-// Toda a análise do texto vem de pipeline.js; a voz vem de tts/webspeech.js.
+// Toda a análise do texto vem de pipeline.js. A voz vem de tts/neural.js (vozes do Narrador, Piper)
+// ou de tts/webspeech.js (vozes do aparelho/navegador), conforme a voz escolhida.
 
 import { createContext, analyzePage, resetAnalysis } from '../pipeline.js';
 import { DEFAULT_SETTINGS } from '../settings.js';
 import { createWebSpeech } from '../tts/webspeech.js';
+import { createNeural, isNeuralId, NEURAL_VOICES } from '../tts/neural.js';
 import { initSettingsPanel } from './settings-panel.js';
 import { initPwa } from './pwa.js';
 
 const $ = s => document.querySelector(s);
 const pdfjs = window.pdfjsLib;
 const nowEl = $('#now');
-const tts = createWebSpeech();
+const web = createWebSpeech();
+const neural = createNeural();
+// Fachada: cada frase vai para o motor da voz escolhida.
+const tts = {
+  available: web.available || neural.available,
+  speak: (text, opts) => (isNeuralId(opts.voice) ? neural : web).speak(text, opts),
+  cancel() { web.cancel(); neural.cancel(); },
+  busy: () => web.busy() || neural.busy(),
+  wake() { web.wake(); neural.wake(); },
+  listVoices: () => [...neural.listVoices(), ...web.listVoices()],
+  onVoicesChanged(fn) { web.onVoicesChanged(fn); neural.onVoicesChanged(fn); },
+};
 
 if (!pdfjs) {
   nowEl.textContent = 'Não consegui carregar o leitor de PDF. Recarregue a página.';
@@ -70,17 +83,95 @@ function loadVoices() {
   let list = lg === 'all' ? vs : vs.filter(v => v.lang.toLowerCase().startsWith(lg));
   const missing = !list.length;
   if (missing) list = vs;
+  const mine = list.filter(v => v.neural);
+  const system = list.filter(v => !v.neural).sort((a, b) => voiceScore(b, lg) - voiceScore(a, lg));
   sel.innerHTML = '';
-  for (const v of [...list].sort((a, b) => voiceScore(b, lg) - voiceScore(a, lg))) {
-    const o = document.createElement('option');
-    o.value = v.name;
-    o.textContent = v.name + ' · ' + v.lang;
-    sel.appendChild(o);
-  }
-  if (want && list.some(v => v.name === want)) sel.value = want;
+  const group = (label, items, text) => {
+    if (!items.length) return;
+    const g = document.createElement('optgroup');
+    g.label = label;
+    for (const v of items) {
+      const o = document.createElement('option');
+      o.value = v.name;
+      o.textContent = text(v);
+      g.appendChild(o);
+    }
+    sel.appendChild(g);
+  };
+  group('Vozes do Narrador', mine, v => v.label + ' · ' + v.lang + (v.downloaded ? '' : ' · baixar ' + v.mb + ' MB'));
+  group('Vozes do aparelho', system, v => v.name + ' · ' + v.lang);
+  // Voz não baixada nunca fica escolhida sozinha: precisa do toque da pessoa (são ~60 MB).
+  const usable = v => !v.neural || v.downloaded;
+  const pick = (want && list.find(v => v.name === want && usable(v)))
+    || mine.find(v => v.downloaded) || system[0] || mine[0];
+  if (pick) sel.value = pick.name;
   settings.voice = sel.value;
   $('#tip').hidden = !missing;
   if (missing && !playing) nowEl.textContent = 'Este navegador não tem nenhuma voz nesse idioma. Veja as opções no fim da página.';
+  updateVoiceNote();
+  updateOffer();
+}
+
+// ---------- vozes do Narrador: download ----------
+let downloading = null; // id da voz sendo baixada
+
+function updateVoiceNote(text) {
+  const el = $('#voiceNote');
+  if (!el) return;
+  if (text) { el.textContent = text; return; }
+  const id = $('#voice').value;
+  el.textContent = isNeuralId(id)
+    ? (neural.isDownloaded(id) ? 'Voz do Narrador: igual em qualquer aparelho e funciona sem internet.' : '')
+    : (neural.available ? 'Voz do aparelho. As vozes do Narrador soam mais naturais e são iguais em qualquer aparelho.' : '');
+}
+
+async function downloadVoice(id) {
+  if (downloading) return false;
+  const v = NEURAL_VOICES.find(x => x.id === id);
+  downloading = id;
+  const show = (loaded, total) => {
+    const pct = total ? Math.floor(loaded / total * 100) : 0;
+    const t = 'Baixando a voz ' + v.label + '… ' + pct + '% (uma vez só)';
+    updateVoiceNote(t);
+    $('#offerText').textContent = t;
+    if (!playing) nowEl.textContent = t;
+  };
+  show(0, 1);
+  $('#offerBtn').disabled = true;
+  try {
+    await neural.download(id, show);
+    downloading = null;
+    settings.voice = id;
+    store.set('voice_' + wantLang(), id);
+    saveSettings();
+    loadVoices();
+    if (!playing) nowEl.textContent = 'Voz ' + v.label + ' pronta. Aperte Ouvir.';
+    restartSentence();
+    return true;
+  } catch (e) {
+    downloading = null;
+    $('#voice').value = settings.voice;
+    updateVoiceNote('Não consegui baixar a voz (' + e.message + '). Confira a internet e tente de novo.');
+    $('#offerText').textContent = 'Não consegui baixar a voz. Confira a internet e tente de novo.';
+    return false;
+  } finally {
+    $('#offerBtn').disabled = false;
+  }
+}
+
+// Oferta (uma vez por idioma): se ainda não há voz do Narrador baixada para o idioma do PDF.
+function updateOffer() {
+  const bar = $('#offer');
+  if (!bar) return;
+  const lg = wantLang();
+  const v = NEURAL_VOICES.find(x => x.lang.toLowerCase().startsWith(lg));
+  const has = NEURAL_VOICES.some(x => x.lang.toLowerCase().startsWith(lg) && neural.isDownloaded(x.id));
+  const show = !!(doc && neural.available && v && !has && !store.get('offer_no_' + lg));
+  if (show && !downloading) {
+    $('#offerText').textContent = 'Voz mais natural: ' + v.label + ' (' + v.mb + ' MB, baixa uma vez).';
+    bar.dataset.voice = v.id;
+  }
+  bar.hidden = !show && !downloading;
 }
 
 function detectLang(t) {
@@ -109,7 +200,21 @@ rateEl.addEventListener('change', restartSentence); // ao soltar o controle: a f
 
 $('#lang').value = settings.lang;
 $('#lang').addEventListener('change', () => { settings.lang = $('#lang').value; saveSettings(); loadVoices(); restartSentence(); });
-$('#voice').addEventListener('change', () => { settings.voice = $('#voice').value; store.set('voice_' + wantLang(), settings.voice); restartSentence(); });
+$('#voice').addEventListener('change', () => {
+  const id = $('#voice').value;
+  if (isNeuralId(id) && !neural.isDownloaded(id)) { downloadVoice(id); return; } // troca quando terminar
+  settings.voice = id;
+  store.set('voice_' + wantLang(), id);
+  updateVoiceNote();
+  restartSentence();
+});
+$('#offerBtn').addEventListener('click', async () => {
+  if (await downloadVoice($('#offer').dataset.voice)) $('#offer').hidden = true;
+});
+$('#offerNo').addEventListener('click', () => {
+  store.set('offer_no_' + wantLang(), '1');
+  $('#offer').hidden = true;
+});
 $('#math').value = settings.math;
 $('#math').addEventListener('change', () => { settings.math = $('#math').value; saveSettings(); if (shown && shown.math) restartSentence(); });
 $('#follow').checked = settings.follow;
@@ -407,16 +512,14 @@ async function speakLoop() {
     if (my !== token) return;
     if (S.pauseBefore) { await wait(S.pauseBefore); if (my !== token) return; }
 
-    let txt = S.speech;
-    let after = 60;
-    if (S.math) {
-      if (settings.math === 'skip') { txt = ''; after = 700; }
-      else if (settings.math === 'announce') { txt = wantLang() === 'en' ? 'formula' : 'fórmula'; after = 1500; }
-    }
+    let { txt, after } = spoken(S);
     if (txt) {
       speakingNow = true;
+      const opts = voiceOpts();
+      // voz do Narrador: começa a gerar a próxima frase enquanto esta toca (sem silêncio entre frases)
+      if (isNeuralId(opts.voice)) prefetch(list, cur.p, cur.s + 1, opts, my);
       try {
-        await tts.speak(txt, { voice: settings.voice, rate: settings.rate, lang: wantLang() === 'en' ? 'en-US' : 'pt-BR' });
+        await tts.speak(txt, opts);
         voiceErrors = 0;
       } catch (e) {
         // Um erro isolado: segue para a próxima frase. Vários seguidos: a voz não está funcionando.
@@ -438,6 +541,33 @@ async function speakLoop() {
   }
 }
 
+// O que a voz fala numa frase e a pausa depois dela (fórmulas dependem da configuração).
+function spoken(S) {
+  if (S.math) {
+    if (settings.math === 'skip') return { txt: '', after: 700 };
+    if (settings.math === 'announce') return { txt: wantLang() === 'en' ? 'formula' : 'fórmula', after: 1500 };
+  }
+  return { txt: S.speech, after: 60 };
+}
+
+function voiceOpts() {
+  return { voice: settings.voice, rate: settings.rate, lang: wantLang() === 'en' ? 'en-US' : 'pt-BR' };
+}
+
+// Pede ao motor neural a próxima frase falada (na mesma página ou no começo da seguinte).
+async function prefetch(list, p, s, opts, my) {
+  let L = list;
+  if (s >= L.length) {
+    if (p + 1 >= pages.length) return;
+    L = await playable(p + 1);
+    s = 0;
+  }
+  for (; s < L.length && my === token; s++) {
+    const { txt } = spoken(L[s]);
+    if (txt) { neural.prepare(txt, opts); return; }
+  }
+}
+
 // Ícones de linha (traço 1.5) trocados no botão principal; o texto fica num <span> para o celular poder ocultar.
 const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3" fill="currentColor"/></svg>';
 const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/></svg>';
@@ -449,6 +579,7 @@ function setPlayBtn() {
 }
 
 function voiceErrorText(code) {
+  if (code === 'voz-nao-baixada') return 'Essa voz do Narrador ainda não foi baixada. Escolha-a nas configurações para baixar.';
   if (code === 'not-allowed') return 'O navegador bloqueou a voz. Toque em Ouvir de novo.';
   if (code === 'network') return 'A voz escolhida precisa de internet. Escolha uma voz local nas configurações.';
   if (code === 'voice-unavailable' || code === 'language-unavailable') return 'Essa voz não está disponível. Escolha outra nas configurações.';
@@ -457,6 +588,7 @@ function voiceErrorText(code) {
 
 function play() {
   if (!doc || !tts.available) return;
+  neural.unlock(); // dentro do toque: libera o áudio no iOS
   playing = true;
   voiceErrors = 0;
   setPlayBtn();

@@ -1,0 +1,10 @@
+piper_phonemize.js / .wasm / .data
+
+Compilados por @diffusionstudio/piper-wasm 1.0.0 (MIT), seguindo wide-video/piper-wasm.
+Contem:
+  - piper-phonemize (MIT) - https://github.com/rhasspy/piper-phonemize
+  - espeak-ng (GNU General Public License v3.0 ou posterior) - https://github.com/rhasspy/espeak-ng
+    Codigo-fonte: https://github.com/rhasspy/espeak-ng e https://github.com/wide-video/piper-wasm
+    Texto da licenca: https://www.gnu.org/licenses/gpl-3.0.txt
+Os dados do espeak-ng foram reduzidos aos dicionarios de portugues, ingles e espanhol
+(scripts/vendor-voice.py no repositorio do Narrador de PDF).

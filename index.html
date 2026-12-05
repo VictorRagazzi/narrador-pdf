@@ -64,6 +64,9 @@ label.btn:has(+ #file:focus-visible){outline:2px solid var(--focus);outline-offs
 .btn[hidden],.upd[hidden]{display:none}
 .upd{border-top:1px solid var(--line);padding:8px max(3vw,16px);max-width:1240px;margin:0 auto;font-size:14px;color:var(--ink2)}
 .upd button{font:inherit;font-weight:500;background:none;border:0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px 4px;min-height:36px}
+.upd button:disabled{opacity:.5;cursor:default}
+.pbody #voiceNote{margin:-8px 0 8px}
+.pbody #voiceNote:empty{display:none}
 .upd button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* celular: os controles descem para uma barra fixa no pé da tela, perto do polegar */
 @media(max-width:600px){
@@ -150,6 +153,7 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
       </button>
     </div>
   </div>
+  <div class="upd" id="offer" hidden role="status"><span id="offerText"></span> <button id="offerBtn" type="button">Baixar</button> <button id="offerNo" type="button">Agora não</button></div>
   <div class="upd" id="update" hidden role="status"><span>Nova versão disponível</span> <button id="updateBtn" type="button">Recarregar</button></div>
   <div class="now" id="now" role="status"></div>
 </div>
@@ -167,6 +171,7 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
       <label class="field"><span>Idioma do livro</span>
         <select id="lang"><option value="auto">Automático</option><option value="en">Inglês</option><option value="pt">Português</option><option value="es">Espanhol</option><option value="all">Todas as vozes</option></select></label>
       <label class="field"><span>Voz</span><select id="voice"></select></label>
+      <p class="pnote" id="voiceNote" role="status"></p>
     </section>
     <section>
       <label class="field"><span>Fórmulas</span>

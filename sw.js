@@ -7,7 +7,7 @@
 // O PDF do usuário vem de arquivo local (nunca passa por aqui) e só respondemos a GET da mesma origem.
 
 // @build-begin
-const VERSION = '75b6b7a7ec';
+const VERSION = '94dc46448c';
 const PRECACHE = [
   './',
   'icons/apple-touch-icon.png',
@@ -29,6 +29,8 @@ const PRECACHE = [
   'src/pipeline.js',
   'src/segment.js',
   'src/settings.js',
+  'src/tts/neural-worker.js',
+  'src/tts/neural.js',
   'src/tts/webspeech.js',
   'src/ui/app.js',
   'src/ui/pwa.js',
@@ -44,6 +46,10 @@ const PRECACHE = [
 // @build-end
 
 const CACHE = 'narrador-' + VERSION;
+// Motor da voz do Narrador (vendor/onnxruntime, vendor/piper) e modelos de voz: cache próprio, que sobrevive
+// às atualizações do app (são grandes e não mudam). Se esses arquivos mudarem, troque o nome (v2).
+const VOICE_CACHE = 'narrador-vozes-v1';
+const ON_DEMAND = /\/vendor\/(onnxruntime|piper)\//;
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -54,7 +60,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) {
-      if (key.startsWith('narrador-') && key !== CACHE) await caches.delete(key);
+      if (key.startsWith('narrador-') && key !== CACHE && key !== VOICE_CACHE) await caches.delete(key);
     }
     await self.clients.claim();
   })());
@@ -70,6 +76,17 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (ON_DEMAND.test(url.pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(VOICE_CACHE);
+      const hit = await cache.match(req, { ignoreSearch: true });
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok && res.type === 'basic') cache.put(req, res.clone());
+      return res;
+    })());
+    return;
+  }
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(req, { ignoreSearch: true });

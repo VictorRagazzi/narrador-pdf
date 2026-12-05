@@ -10,7 +10,7 @@
     "test": "node test/check-a.mjs && node test/check-b.mjs && node test/check-sw.mjs",
     "build-sw": "node scripts/build-sw.mjs",
     "report": "node test/report.mjs",
-    "e2e": "python3 test/e2e.py && python3 test/e2e_c.py && python3 test/e2e_pwa.py && python3 test/e2e_robust.py"
+    "e2e": "python3 test/e2e.py && python3 test/e2e_c.py && python3 test/e2e_pwa.py && python3 test/e2e_robust.py && python3 test/e2e_neural.py"
   },
   "keywords": [],
   "author": "",

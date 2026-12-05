@@ -15,6 +15,9 @@ const TEXT = /\.(html|js|json|webmanifest|svg|txt|css)$/;
 // Arquivos publicados (os mesmos de .github/workflows/pages.yml), menos o próprio sw.js.
 const ROOT_FILES = ['index.html', 'manifest.webmanifest', 'privacidade.html'];
 const DIRS = ['src', 'vendor', 'icons'];
+// Motor da voz do Narrador (~11 MB): fora do pré-cache, para ninguém baixar sem usar. O sw.js guarda
+// esses arquivos num cache próprio ('narrador-vozes-v1') na primeira vez que a voz é usada.
+const ON_DEMAND = ['vendor/onnxruntime/', 'vendor/piper/'];
 
 function walk(dir) {
   const out = [];
@@ -29,7 +32,7 @@ function walk(dir) {
 export function listFiles() {
   const files = [...ROOT_FILES];
   for (const d of DIRS) files.push(...walk(join(ROOT, d)).map(p => relative(ROOT, p).split(sep).join('/')));
-  return files.sort();
+  return files.filter(f => !ON_DEMAND.some(d => f.startsWith(d))).sort();
 }
 
 export function computeBuild() {

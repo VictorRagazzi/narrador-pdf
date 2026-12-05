@@ -15,7 +15,7 @@ secs = float(sys.argv[3]) if len(sys.argv) > 3 else 4
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass  # sem log de cada requisição
 handler = functools.partial(QuietHandler, directory=ROOT)
-srv = socketserver.TCPServer(('127.0.0.1', 0), handler)
+srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), handler)
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 
