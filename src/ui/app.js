@@ -115,14 +115,10 @@ function loadVoices() {
 // ---------- vozes do Narrador: download ----------
 let downloading = null; // id da voz sendo baixada
 
+// Nota embaixo da escolha de voz: só aparece durante o download de uma voz ou se der erro.
 function updateVoiceNote(text) {
   const el = $('#voiceNote');
-  if (!el) return;
-  if (text) { el.textContent = text; return; }
-  const id = $('#voice').value;
-  el.textContent = isNeuralId(id)
-    ? (neural.isDownloaded(id) ? 'Voz do Narrador: igual em qualquer aparelho e funciona sem internet.' : '')
-    : (neural.available ? 'Voz do aparelho. As vozes do Narrador soam mais naturais e são iguais em qualquer aparelho.' : '');
+  if (el) el.textContent = text || '';
 }
 
 async function downloadVoice(id) {
