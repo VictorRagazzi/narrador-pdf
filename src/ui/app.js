@@ -46,6 +46,7 @@ let fileKey = null;
 let bookLang = 'pt';
 let speakingNow = false; // o laço está esperando a voz terminar uma frase
 let voiceErrors = 0;     // erros da voz seguidos
+let shown = null;        // frase destacada agora: {p, boxes, math}
 let lastVoiceError = '';
 
 // ---------- vozes ----------
@@ -104,24 +105,51 @@ rateEl.value = settings.rate;
 const showRate = () => { $('#rateV').textContent = (+rateEl.value).toFixed(2) + '×'; };
 showRate();
 rateEl.addEventListener('input', () => { settings.rate = +rateEl.value; showRate(); saveSettings(); });
+rateEl.addEventListener('change', restartSentence); // ao soltar o controle: a frase atual já sai na velocidade nova
 
 $('#lang').value = settings.lang;
-$('#lang').addEventListener('change', () => { settings.lang = $('#lang').value; saveSettings(); loadVoices(); });
-$('#voice').addEventListener('change', () => { settings.voice = $('#voice').value; store.set('voice_' + wantLang(), settings.voice); });
+$('#lang').addEventListener('change', () => { settings.lang = $('#lang').value; saveSettings(); loadVoices(); restartSentence(); });
+$('#voice').addEventListener('change', () => { settings.voice = $('#voice').value; store.set('voice_' + wantLang(), settings.voice); restartSentence(); });
 $('#math').value = settings.math;
-$('#math').addEventListener('change', () => { settings.math = $('#math').value; saveSettings(); });
+$('#math').addEventListener('change', () => { settings.math = $('#math').value; saveSettings(); if (shown && shown.math) restartSentence(); });
 $('#follow').checked = settings.follow;
 $('#follow').addEventListener('change', () => { settings.follow = $('#follow').checked; saveSettings(); });
 
+// Mudou a voz, a velocidade ou o idioma durante a leitura: fala a frase atual de novo, já com o valor novo.
+function restartSentence() {
+  if (playing) seek(cur.p, cur.s);
+}
+
 // Para a interface de configurações (frente C): aplica mudanças de filtros e reanalisa.
-export function applyFilterSettings(changes) {
+// A leitura continua de onde estava: depois de reanalisar, procura a frase que ocupa o mesmo lugar
+// na página (os índices mudam quando um filtro inclui ou tira frases).
+export async function applyFilterSettings(changes) {
   Object.assign(settings, changes);
   saveSettings();
-  if (ctx) {
-    resetAnalysis(ctx, settings);
-    seek(cur.p, 0);
-    refreshSkipped(); // repinta o cinza do modo depuração com a nova análise
+  if (!ctx) return;
+  if (playing) { token++; tts.cancel(); } // segura o laço de fala enquanto reanalisa
+  const where = shown && shown.p === cur.p && shown.boxes.length ? shown.boxes[0] : null;
+  resetAnalysis(ctx, settings);
+  let s = 0;
+  if (where) {
+    const list = await playable(cur.p);
+    s = nearestSentence(list, where);
   }
+  seek(cur.p, s);
+  refreshSkipped(); // repinta o cinza do modo depuração com a nova análise
+}
+
+// Índice da frase cuja primeira caixa fica mais perto do ponto (ordem de leitura: vertical pesa mais).
+function nearestSentence(list, at) {
+  let best = 0;
+  let bd = Infinity;
+  list.forEach((sn, k) => {
+    const b = sn.boxes[0];
+    if (!b) return;
+    const d = Math.abs(b.y - at.y) * 3 + Math.abs(b.x - at.x);
+    if (d < bd) { bd = d; best = k; }
+  });
+  return best;
 }
 
 // Configurações só de visualização (ex.: showSkipped): salva e repinta, sem reanalisar.
@@ -165,6 +193,7 @@ async function openFile(f) {
   box.innerHTML = '';
   pages = [];
   lastHl = -1;
+  shown = null;
   const W = Math.min(box.clientWidth - (innerWidth > 900 ? 80 : 0), 920);
   pageW = W;
   const { ratio, known } = await estimateRatio();
@@ -322,6 +351,7 @@ async function show(S) {
   const P = await ensureSize(p); // o destaque só é desenhado com o tamanho real da página
   if (p !== cur.p) return;       // o usuário já foi para outra frase
   if (lastHl >= 0 && pages[lastHl]) pages[lastHl].hl.innerHTML = '';
+  shown = { p, boxes: S.boxes, math: S.math };
   lastHl = p;
   for (const r of S.boxes) {
     const d = document.createElement('div');

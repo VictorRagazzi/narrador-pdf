@@ -80,7 +80,10 @@ with sync_playwright() as p:
     check('painel encostado à direita', box and abs(box['x'] + box['width'] - 1200) < 2, str(box))
     check('valores iniciais vêm das configurações',
           pg.evaluate("['skipHeaders','skipFigures','readCaptions','skipReferences','stripCitations'].every(k => document.querySelector('#opt-'+k).checked === !!window.narrador.settings[k]) && document.querySelector('#opt-titles').value === window.narrador.settings.titles"))
+    check('"Mais opções" começa fechado', not pg.evaluate("document.querySelector('#more').open"))
     shot(pg, 'desktop-claro-aberto')
+    pg.click('#more summary')
+    check('"Mais opções" abre', pg.is_visible('#opt-skipHeaders'))
 
     # desliga um filtro (clicando no rótulo, como uma pessoa faria)
     pg.click('label:has(#opt-skipHeaders)')
@@ -132,6 +135,31 @@ with sync_playwright() as p:
     shot(pg, 'desktop-claro-lendo-com-pulados')
     pg.close()
 
+    # ================= mudanças valem durante a leitura, sem pausar =================
+    pg, errors = open_app(b, 1200, 900, 'light')
+    pg.evaluate("window.__slow = true")  # voz falsa lenta: a frase fica 'falando' até ser cancelada
+    pg.evaluate("""speechSynthesis.speak = function(u){ window.__spoken.push(u.text); window.__rates = (window.__rates||[]).concat(u.rate); this.speaking = true; window.__u = u; };
+                   speechSynthesis.cancel = function(){ this.speaking = false; const u = window.__u; window.__u = null; if (u && u.onerror) u.onerror({error:'canceled'}); };""")
+    pg.click('#play')
+    pg.wait_for_function('window.__spoken.length >= 1')
+    first = pg.evaluate('window.__spoken[0]')
+    pg.click('#gear')
+    pg.fill('#rate', '1.8')
+    pg.dispatch_event('#rate', 'input')
+    pg.dispatch_event('#rate', 'change')
+    pg.wait_for_function('window.__spoken.length >= 2', timeout=5000)
+    check('velocidade vale na hora (repete a frase com a nova)', pg.evaluate('window.__spoken[1]') == first and pg.evaluate('window.__rates[1]') == 1.8,
+          str(pg.evaluate('[window.__spoken.slice(0,2), window.__rates]')))
+    pg.click('#more summary')
+    n = pg.evaluate('window.__spoken.length')
+    pg.click('label:has(#opt-stripCitations)')
+    pg.wait_for_function(f'window.__spoken.length > {n}', timeout=8000)
+    check('filtro vale na hora, sem voltar ao início da página', pg.evaluate('window.__spoken[window.__spoken.length-1]')[:20] == first[:20],
+          pg.evaluate('window.__spoken[window.__spoken.length-1]')[:60] + ' / ' + first[:60])
+    check('continua tocando', pg.evaluate("document.querySelector('#play').getAttribute('aria-label')") == 'Pausar')
+    check('sem erros no console (ao vivo)', not errors, '; '.join(errors[:5]))
+    pg.close()
+
     # ================= desktop, tema escuro: só visual =================
     pg, errors = open_app(b, 1200, 900, 'dark')
     shot(pg, 'desktop-escuro-fechado')
@@ -161,6 +189,7 @@ with sync_playwright() as p:
         sheet = pg.locator('#settings').bounding_box()
         check(f'celular {nome}: painel como folha inferior', sheet and abs(sheet['y'] + sheet['height'] - 844) < 2 and sheet['width'] >= 389, str(sheet))
         shot(pg, f'celular-{nome}-aberto')
+        pg.click('#more summary')
         pg.click('label:has(#opt-stripCitations)')
         pg.wait_for_timeout(400)
         check(f'celular {nome}: desligar filtro', pg.evaluate('window.narrador.settings.stripCitations') is False)

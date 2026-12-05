@@ -107,6 +107,15 @@ dialog.panel::backdrop{background:rgba(10,9,8,.45)}
 .sw:checked::before{transform:translateX(20px);background:#1c1a18}
 .sw:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .pnote{font-size:13px;color:var(--muted);margin:12px 0 0}
+/* "Mais opções": fechado por padrão, para o painel mostrar só o essencial */
+.more{border-bottom:1px solid var(--line);padding:0 0 8px}
+.more summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:56px;font-size:14px;font-weight:500;cursor:pointer}
+.more summary::-webkit-details-marker{display:none}
+.more summary::after{content:"";width:8px;height:8px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg) translateY(-3px);transition:transform .15s var(--ease)}
+.more[open] summary::after{transform:rotate(225deg) translateY(-3px)}
+.more summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.more>.pnote{margin:0 0 8px}
+.more h3{margin:24px 0 0}
 .pnote a{color:var(--ink);text-underline-offset:3px}
 .pnote a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* diálogo pequeno (senha do PDF) */
@@ -160,25 +169,24 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
       <label class="field"><span>Voz</span><select id="voice"></select></label>
     </section>
     <section>
-      <h3>Leitura</h3>
-      <label class="opt"><span>Seguir leitura<small>Rola a página junto com a voz.</small></span><input type="checkbox" class="sw" id="follow" checked></label>
       <label class="field"><span>Fórmulas</span>
         <select id="math"><option value="announce">Avisar e pausar</option><option value="read">Ler símbolos</option><option value="skip">Pular</option></select></label>
     </section>
-    <section>
-      <h3>O que pular</h3>
+    <details class="more" id="more">
+      <summary>Mais opções</summary>
+      <p class="pnote">O padrão já serve para a maioria dos artigos e livros.</p>
+      <label class="opt"><span>Seguir leitura<small>Rola a página junto com a voz.</small></span><input type="checkbox" class="sw" id="follow" checked></label>
+      <h3>Pular</h3>
       <label class="opt"><span>Cabeçalho, rodapé e número de página</span><input type="checkbox" class="sw" id="opt-skipHeaders"></label>
       <label class="opt"><span>Texto dentro de figuras</span><input type="checkbox" class="sw" id="opt-skipFigures"></label>
-      <label class="opt"><span>Ler legendas de figuras</span><input type="checkbox" class="sw" id="opt-readCaptions"></label>
       <label class="opt"><span>Seção de referências</span><input type="checkbox" class="sw" id="opt-skipReferences"></label>
-      <label class="opt"><span>Citações no texto, como [12] e (Autor, 2020)</span><input type="checkbox" class="sw" id="opt-stripCitations"></label>
+      <label class="opt"><span>Citações, como [12] e (Autor, 2020)</span><input type="checkbox" class="sw" id="opt-stripCitations"></label>
+      <h3>Ler</h3>
+      <label class="opt"><span>Legendas de figuras</span><input type="checkbox" class="sw" id="opt-readCaptions"></label>
       <label class="field"><span>Títulos de seção</span>
         <select id="opt-titles"><option value="pause">Ler com pausa</option><option value="read">Ler normal</option><option value="skip">Pular</option></select></label>
-    </section>
-    <section>
-      <h3>Depuração</h3>
       <label class="opt"><span>Mostrar o que foi pulado<small>Pinta de cinza na página o trecho que a voz não lê.</small></span><input type="checkbox" class="sw" id="opt-showSkipped"></label>
-    </section>
+    </details>
     <section>
       <h3>Sobre</h3>
       <p class="pnote">O PDF é aberto só no seu aparelho e nunca é enviado. <a href="privacidade.html" target="_blank" rel="noopener">Política de privacidade</a></p>
