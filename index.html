@@ -57,7 +57,10 @@ button,select,input{font:inherit}
 .now{border-top:1px solid var(--line);padding:12px max(3vw,16px) 12px calc(max(3vw,16px) + 12px);max-width:1240px;margin:0 auto;font-size:15px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
 .now::before{content:"";position:absolute;left:max(3vw,16px);top:12px;bottom:12px;width:2px;border-radius:1px;background:var(--acc)}
 .now b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
-input[type=file]{display:none}
+.now:empty{display:none} /* sem PDF e sem aviso: a tela inicial já diz o que fazer */
+/* escondido sem display:none: alguns navegadores do Android não abrem o seletor de um campo com display:none */
+input[type=file]{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0}
+label.btn:has(+ #file:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
 .btn[hidden],.upd[hidden]{display:none}
 .upd{border-top:1px solid var(--line);padding:8px max(3vw,16px);max-width:1240px;margin:0 auto;font-size:14px;color:var(--ink2)}
 .upd button{font:inherit;font-weight:500;background:none;border:0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px 4px;min-height:36px}
@@ -139,7 +142,7 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
     </div>
   </div>
   <div class="upd" id="update" hidden role="status"><span>Nova versão disponível</span> <button id="updateBtn" type="button">Recarregar</button></div>
-  <div class="now" id="now">Abra um PDF para começar</div>
+  <div class="now" id="now" role="status"></div>
 </div>
 
 <dialog class="panel" id="settings" aria-labelledby="settingsTitle">
@@ -204,7 +207,7 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
 .drop.over{border-color:var(--acc);border-style:solid;background:var(--raised)}
 .drop h1{font:600 clamp(28px,4vw,36px)/1.15 Literata,Georgia,serif;margin:0 0 12px;text-wrap:balance}
 .drop p{color:var(--ink2);margin:0 0 8px;max-width:44ch;text-wrap:pretty}
-.drop .go{display:inline-flex;align-items:center;min-height:44px;margin-top:16px;padding:0 20px;border-radius:10px;background:var(--ink);color:var(--surface);font-weight:500}
+.drop .go{cursor:pointer;display:inline-flex;align-items:center;min-height:44px;margin-top:16px;padding:0 20px;border-radius:10px;background:var(--ink);color:var(--surface);font-weight:500}
 .drop svg{width:100%;height:auto;display:block}
 .sheet-bg{fill:#fff;stroke:var(--line)}
 .sheet-line{fill:light-dark(#d6cfc2,#cfc8ba)}
@@ -243,7 +246,7 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
       <h1>Solte o seu PDF aqui</h1>
       <p>Ele abre só no seu navegador, nada é enviado para lugar nenhum.</p>
       <p>A voz lê frase por frase, destaca o trecho e rola a página junto, para você acompanhar fórmulas e figuras.</p>
-      <span class="go">Escolher arquivo</span>
+      <label class="go" for="file">Escolher arquivo</label>
     </div>
   </div>
   <div class="tip" id="tip" hidden>

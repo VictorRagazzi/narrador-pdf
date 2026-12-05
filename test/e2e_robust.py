@@ -64,6 +64,13 @@ def check(name, ok, detail=''):
 
 now = lambda pg: pg.inner_text('#now')
 
+
+def pick(pg, path):
+    # como a pessoa faz: toca em "Abrir PDF" e escolhe o arquivo no seletor do sistema
+    with pg.expect_file_chooser() as fc:
+        pg.click('label[for=file].btn')
+    fc.value.set_files(path)
+
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=find_chrome(), args=['--no-sandbox'])
     ctx = b.new_context(viewport={'width': 1200, 'height': 900}, service_workers='block')
@@ -74,7 +81,7 @@ with sync_playwright() as p:
     pg.goto(BASE + 'index.html')
 
     # (a) senha
-    pg.set_input_files('#file', LOCKED)
+    pick(pg, LOCKED)
     pg.wait_for_selector('#pwd[open]', timeout=15000)
     check('PDF com senha abre o pedido de senha', True)
     check('pedido mostra o nome do arquivo', 'protegido.pdf' in pg.inner_text('#pwdMsg'), pg.inner_text('#pwdMsg'))
@@ -93,19 +100,19 @@ with sync_playwright() as p:
     pg.click('#play')  # pausa
 
     # (b) cancelar
-    pg.set_input_files('#file', LOCKED)
+    pick(pg, LOCKED)
     pg.wait_for_selector('#pwd[open]', timeout=15000)
     pg.click('#pwd button[value=cancel]')
     pg.wait_for_function("document.querySelector('#now').textContent.includes('cancelada')", timeout=15000)
     check('cancelar a senha avisa', 'senha' in now(pg), now(pg))
 
     # (c) arquivo inválido
-    pg.set_input_files('#file', BROKEN)
+    pick(pg, BROKEN)
     pg.wait_for_function("!document.querySelector('#now').textContent.startsWith('Abrindo')", timeout=15000)
     check('arquivo inválido tem mensagem clara', 'não é um PDF válido' in now(pg), now(pg))
 
     # (d) voz falhando sempre
-    pg.set_input_files('#file', LOCKED)
+    pick(pg, LOCKED)
     pg.wait_for_selector('#pwd[open]', timeout=15000)
     pg.fill('#pwdInput', 'segredo')
     pg.press('#pwdInput', 'Enter')

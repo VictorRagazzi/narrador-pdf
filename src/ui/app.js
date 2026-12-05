@@ -220,6 +220,7 @@ async function openFile(f) {
 
 function openErrorText(e) {
   const n = e && e.name;
+  if (n === 'NotReadableError' || n === 'NotFoundError') return 'O sistema não deixou ler esse arquivo. Tente escolher de novo, ou copie o PDF para Downloads.';
   if (n === 'InvalidPDFException') return 'Esse arquivo não é um PDF válido ou está corrompido.';
   if (n === 'MissingPDFException') return 'Não achei o arquivo. Ele foi movido ou apagado?';
   if (n === 'PasswordException') return 'Esse PDF pede senha.';
@@ -546,12 +547,14 @@ async function clickPage(i, ev) {
 }
 
 // ---------- eventos ----------
-$('#file').addEventListener('change', e => {
-  const f = e.target.files[0];
-  e.target.value = ''; // sem isso, escolher o mesmo arquivo de novo não dispara 'change'
-  openFile(f);
-});
-$('#drop').addEventListener('click', () => $('#file').click());
+$('#file').addEventListener('change', e => openFile(e.target.files[0]));
+// Limpa o campo ANTES de abrir o seletor (senão escolher o mesmo arquivo de novo não dispara 'change').
+// Não limpar depois da escolha: no Android o arquivo é uma referência do sistema e limpar o campo antes
+// de ler pode invalidá-la.
+$('#file').addEventListener('click', e => { e.target.value = ''; });
+// O botão "Escolher arquivo" é um <label for="file"> e abre o seletor sozinho (funciona em qualquer navegador);
+// o resto da área chama o seletor por código.
+$('#drop').addEventListener('click', e => { if (!e.target.closest('label')) $('#file').click(); });
 $('#play').addEventListener('click', () => (playing ? pause() : play()));
 $('#prev').addEventListener('click', () => step(-1));
 $('#next').addEventListener('click', () => step(1));
