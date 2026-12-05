@@ -76,7 +76,7 @@ function loadVoices() {
   if (want && list.some(v => v.name === want)) sel.value = want;
   settings.voice = sel.value;
   $('#tip').hidden = !missing;
-  if (missing && !playing) nowEl.textContent = 'Este navegador não tem nenhuma voz nesse idioma. Veja a dica no fim da página.';
+  if (missing && !playing) nowEl.textContent = 'Este navegador não tem nenhuma voz nesse idioma. Veja as opções no fim da página.';
 }
 
 function detectLang(t) {
@@ -203,7 +203,7 @@ async function openFile(f) {
     await seek(p, saved[1] || 0);
     nowEl.prepend('Continuando de onde você parou (pág. ' + (p + 1) + '). ');
   } else {
-    nowEl.textContent = f.name + ' · ' + doc.numPages + ' páginas. Escolha a página inicial, clique num trecho ou aperte Ouvir.';
+    nowEl.textContent = f.name + ' · ' + doc.numPages + ' páginas. Clique num trecho ou aperte Ouvir.';
   }
 }
 
@@ -362,7 +362,15 @@ async function speakLoop() {
   }
 }
 
-function setPlayBtn() { $('#play').textContent = playing ? '⏸ Pausar' : '▶ Ouvir'; }
+// Ícones de linha (traço 1.5) trocados no botão principal; o texto fica num <span> para o celular poder ocultar.
+const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3" fill="currentColor"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/></svg>';
+function setPlayBtn() {
+  const b = $('#play');
+  b.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
+  b.setAttribute('aria-label', playing ? 'Pausar' : 'Ouvir'); // sem texto visível: o rótulo fica para leitores de tela
+  b.title = (playing ? 'Pausar' : 'Ouvir') + ' (espaço)';
+}
 
 function play() {
   if (!doc || !tts.available) return;
