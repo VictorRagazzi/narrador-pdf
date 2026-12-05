@@ -34,8 +34,10 @@ abaixo, em ordem de prioridade.
 - Rolagem dá um pequeno salto em páginas de tamanho diferente da estimativa.
 
 ## 4. Lojas
-- Google Play: empacotar o PWA como TWA (Bubblewrap), conta de desenvolvedor US$ 25, política de
-  privacidade, ícones e prints.
+- Google Play: AAB/APK gerados (TWA via PWABuilder, 05/12/2026), política de privacidade, ficha,
+  prints e imagem de destaque prontos. Falta: publicar o repositório `VictorRagazzi.github.io`
+  (assetlinks), conta no Play Console, teste fechado (12 testadores × 14 dias), SHA-256 do Google no
+  assetlinks, produção.
 - App Store: US$ 99/ano, precisa de Mac; Apple costuma recusar app que é só um site.
 - Voz: o app usa as vozes do navegador (Edge tem as "Natural" da Microsoft). Voz neural própria
   (Kokoro/Piper, `src/tts/neural.js`) fica como extra.

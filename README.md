@@ -54,6 +54,18 @@ Todas as URLs são relativas, então funciona em subcaminho (`/narrador-pdf/`).
    `privacidade.html`, `sw.js`, `src/`, `vendor/` e `icons/`.
 5. Endereço: `https://<usuario>.github.io/narrador-pdf/`.
 
+## App Android (Google Play)
+
+O app da loja é uma Trusted Web Activity gerada pelo PWABuilder: abre este site em tela cheia, então
+atualizar o site já atualiza o app.
+
+- Pacote `io.github.victorragazzi.narradorpdf`, minSdk 24 (Android 7.0+).
+- A verificação do domínio fica em `https://victorragazzi.github.io/.well-known/assetlinks.json`
+  (repositório `VictorRagazzi.github.io`), com o SHA-256 da chave de upload e o da chave de assinatura
+  do Google Play.
+- AAB, APK, chave de assinatura, ficha da loja e prints ficam **fora** deste repositório (a chave nunca
+  entra no git).
+
 Os ícones (`icons/`) vêm de `icons/icon.svg` e `icons/icon-maskable.svg`; para regerar os PNG:
 `python scripts/make-icons.py`.
 
