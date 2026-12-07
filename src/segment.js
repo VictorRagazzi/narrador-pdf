@@ -5,23 +5,38 @@
 // - Títulos viram uma frase só, com pausa antes e depois. Título de várias linhas (bloco com
 //   titleCont, marcado por titles.js) é emendado na mesma frase: uma pausa só.
 // - Linhas de corpo são emendadas; hífen no fim da linha junta a palavra ("exam-" + "ple" = "example").
+// - Estrutura que vira pausa (frase nova + LINE_PAUSE ms depois):
+//     · item de lista (•, 1., (a), – ...): cada item é uma frase; o marcador "•" não é falado,
+//       número e letra são ("1, ...");
+//     · quebra de linha intencional: a linha acaba antes da margem com espaço para a 1ª palavra da
+//       linha seguinte (lista sem marcador, fim de parágrafo sem ponto, linhas soltas);
+//     · linha de tabela/sumário (pedaços separados por vão grande): cada linha é uma frase, e entre
+//       as células a voz faz a pausa de uma vírgula.
 // - Cada frase guarda as caixas dos pedaços do PDF que ela cobre (para destacar na tela).
 // - speechTransforms: funções (texto, settings) => texto aplicadas só no que vai para a voz
 //   (ex.: remover citações [12]). O texto mostrado na tela continua o original.
 
 // Palavras curtas de verdade (en/pt/es): não contam como "pedaço de símbolo" em isMath.
 // Sem isso, prosa com muitas variáveis ("X1 is the XOR of U1 and U3") parecia fórmula.
-const SHORT_WORDS = new Set(('a i an as at be by do if in is it no of on or so to up we he me my us am ' +
+const SHORT_WORDS = new Set(('a i an as at be by do go if in is it no of on or so to up we he me my us am ' +
   'e o os um de da do em na no se é ou ao já eu tu te el la un en y al lo su').split(' '));
+
+const MATH_SIGNS = /[=<>+−×÷±∑∏∫∂∇∈∉≤≥≈≠≡∝∧∨¬→←↔⇒⇔∀∃⊂⊆⊃∪∩^|√∞′ÿ\p{Script=Greek}]/u; // ÿ: símbolo quebrado em PDF traduzido
 
 export function isMath(t) {
   const ns = t.replace(/\s/g, '');
   if (ns.length < 4) return false;
+  // quantidade com unidade ("200 g", "1/2 xíc.", "30 min"): não é fórmula
+  if (/^\s*[\d.,/½¼¾⅓⅔]+\s*\p{L}{1,5}\.?\s*$/u.test(t)) return false;
   const letters = (ns.match(/\p{L}/gu) || []).length;
+  // sem nenhum operador nem letra grega, algarismos e pontuação não fazem uma fórmula
+  // ("Answer: 1916 (Label: 1909)", "Toxicidade 0,386 0,007"): a proporção de letras é medida sem eles
+  const plain = !MATH_SIGNS.test(t);
+  const base = plain ? ns.replace(/[\d.,:;()%$/'"’”-]/g, '').length : ns.length;
   const toks = t.trim().split(/\s+/);
   const tiny = toks.filter(w => w.length <= 2 && !SHORT_WORDS.has(w.toLowerCase())).length;
   const pua = (t.match(/[-]/g) || []).length;
-  return letters / ns.length < 0.6 || (toks.length >= 4 && tiny / toks.length > 0.55) || pua > 2;
+  return (base > 0 && letters / base < 0.6) || (toks.length >= 4 && tiny / toks.length > 0.55) || pua > 2;
 }
 
 // Reticências matemáticas: ". . ." (com espaços), "..." e "…"
@@ -39,16 +54,63 @@ function maskEllipses(text) {
   });
 }
 
-// Na fala, reticências viram "…" (a voz não faz pausa de fim de frase): "U1, …, U4"
+// Pausa depois de um item de lista, de uma linha de tabela ou de uma quebra de linha intencional (ms).
+export const LINE_PAUSE = 250;
+
+// Marcadores gráficos de lista (inclui os da fonte Symbol/Wingdings, que vêm na área de uso privado).
+const BULLETS = '•●◦▪▫▸►‣○■□➢➤✓✔❖\uF0B7\uF0A7\uF0D8\uF0FC\uF076\uF0A8';
+const BULLET_START = new RegExp('^\s*[' + BULLETS + ']\s*', 'u');
+const BULLET_ANY = new RegExp('\s*[' + BULLETS + ']+\s*', 'gu');
+// Marcadores que também aparecem no meio de uma frase quebrada ("and then\n(2) computes"):
+// só valem como item com confirmação (ver segmentBlocks).
+//   1. 1) (1)   a) (a)   (ii) ii)   – — - * ·
+const WEAK_MARKER = /^\s*(?:(\d{1,2})[.)]|\((\d{1,2})\)|\(?([a-z])\)|\(?([ivx]{1,5})\)|([-–—*·]))\s+/u;
+
+function romanToInt(r) {
+  const v = { i: 1, v: 5, x: 10 };
+  let n = 0;
+  for (let k = 0; k < r.length; k++) {
+    const a = v[r[k]];
+    const b = v[r[k + 1]] || 0;
+    n += a < b ? -a : a;
+  }
+  return n;
+}
+
+// Marcador de item no começo da linha: { len, label, weak } ou null.
+// len = caracteres do marcador (com espaços); label = o que a voz fala no lugar dele.
+export function listMarker(line) {
+  const s = BULLET_START.exec(line);
+  if (s) return /[\p{L}\p{N}]/u.test(line.slice(s[0].length)) ? { len: s[0].length, label: '', weak: false } : null;
+  const m = WEAK_MARKER.exec(line);
+  if (!m) return null;
+  const rest = line.slice(m[0].length);
+  if (m[5]) {
+    // traço, asterisco e ponto do meio: só se vier texto (não "· p(x) · w(x)" nem "- 1")
+    if (!/^["“'‘(]?\p{L}/u.test(rest) || isMath(rest)) return null;
+    return { len: m[0].length, label: '', weak: true };
+  }
+  if (!/[\p{L}\p{N}]/u.test(rest)) return null;
+  const label = m[1] || m[2] || m[3] || String(romanToInt(m[4]));
+  return { len: m[0].length, label: label + ', ', weak: true };
+}
+
+// Na fala, reticências viram "…" (a voz não faz pausa de fim de frase): "U1, …, U4".
+// Marcador de lista no meio do texto ("A • B • C") vira vírgula; no começo ou no fim, some.
 function cleanSpeech(t) {
-  return t.replace(/[-]/g, ' ').replace(ELLIPSIS, '…').replace(/\s+/g, ' ').trim();
+  return t.replace(BULLET_ANY, ', ')
+    .replace(/[\uE000-\uF8FF]/g, ' ').replace(ELLIPSIS, '…').replace(/\s+/g, ' ')
+    .replace(/\s+,/g, ',').replace(/([,;:.!?])(?:\s*,)+/g, '$1')
+    .replace(/^[\s,]+|[\s,]+$/g, '').trim();
 }
 
 // Divide [a,b) em frases. Ponto final só conta se vier seguido de espaço (evita "3.14").
-function sentenceRanges(text) {
+// protect: os primeiros caracteres (marcador de item "1.") nunca terminam frase.
+function sentenceRanges(text, protect) {
   const out = [];
   const re = /[\s\S]+?(?:[.!?…]+["'”’)\]]*(?=\s|$)|$)/g;
-  const masked = maskEllipses(text);
+  let masked = maskEllipses(text);
+  if (protect) masked = masked.slice(0, protect).replace(/[.!?]/g, '·') + masked.slice(protect);
   let m;
   while ((m = re.exec(masked)) !== null) {
     if (!m[0]) {
@@ -91,20 +153,66 @@ function mergeAbbreviations(text, ranges) {
 // matemático e quase sem palavras. Prosa com variáveis (U1, X3) e fórmula inline (dentro de uma
 // linha de texto, sem recuo) não entram aqui.
 const MATH_OPERATORS = /[=∫∑∏≤≥≈≠∈∂±∞→⇒⇔∧∨¬∀∃⊂⊆∪∩]/u;
+const lineLeft = bl => Math.min(...bl.ranges.map(r => r.box.x));
+const lineRight = bl => Math.max(...bl.ranges.map(r => r.box.x + r.box.w));
+
+// Margens de cada coluna, medidas nas linhas de corpo:
+//   left  = mediana das esquerdas das linhas longas; right = a direita mais distante delas;
+//   lineEnd = onde uma linha cheia termina (percentil 80 das linhas longas, para uma URL que
+//             sai da margem não puxar a conta; numa página só de linhas curtas, a mais comprida).
 function columnMargins(blocks) {
   const byCol = new Map();
   for (const bl of blocks) {
-    if (bl.skip || bl.role !== 'corpo' || bl.text.trim().length < 45 || !bl.ranges.length) continue;
-    const m = byCol.get(bl.column) || { lefts: [], right: -Infinity };
-    m.lefts.push(Math.min(...bl.ranges.map(r => r.box.x)));
-    m.right = Math.max(m.right, ...bl.ranges.map(r => r.box.x + r.box.w));
+    if (bl.skip || bl.role !== 'corpo' || !bl.ranges.length) continue;
+    const m = byCol.get(bl.column) || { lefts: [], rights: [], right: -Infinity, anyRight: -Infinity, anyLeft: Infinity };
     byCol.set(bl.column, m);
+    m.anyRight = Math.max(m.anyRight, lineRight(bl));
+    m.anyLeft = Math.min(m.anyLeft, lineLeft(bl));
+    if (bl.text.trim().length < 45) continue;
+    m.lefts.push(lineLeft(bl));
+    m.rights.push(lineRight(bl));
+    m.right = Math.max(m.right, lineRight(bl));
   }
   for (const m of byCol.values()) {
     m.lefts.sort((a, b) => a - b);
-    m.left = m.lefts[Math.floor(m.lefts.length / 2)];
+    m.rights.sort((a, b) => a - b);
+    m.left = m.lefts.length ? m.lefts[Math.floor(m.lefts.length / 2)] : m.anyLeft;
+    m.lineEnd = m.rights.length >= 3 ? m.rights[Math.floor(m.rights.length * 0.8)] : m.anyRight;
   }
   return byCol;
+}
+
+// A linha `prev` foi quebrada de propósito antes de `bl`? (fim de parágrafo, item de lista sem
+// marcador, linha solta). Primeiro: sobra, depois dela, espaço para a 1ª palavra de `bl` (o texto
+// corrido só quebra quando a próxima palavra não cabe). Isso sozinho não basta: o resumo e as caixas
+// são mais estreitos que a coluna, e PDF traduzido por máquina deixa linhas curtas no meio da frase.
+// Por isso, se a linha não termina em pontuação (closed=false), ela ainda precisa ser curta (menos
+// de 40% da coluna e até 5 palavras) e a seguinte também ser curta ou não começar com minúscula
+// ("ovo / leite / carne"). Linha que termina em pontuação seguida de uma linha curta é sempre quebra.
+// Não conta: palavra hifenizada, troca de coluna, e texto contornando uma figura (linha longa
+// terminando no mesmo x que a de baixo).
+function isLineBreak(prev, bl, margins, closed) {
+  if (!prev || !prev.ranges.length || !bl.ranges.length || prev.column !== bl.column) return false;
+  if (/\p{L}-$/u.test(prev.text.trimEnd())) return false;
+  const m = margins.get(prev.column);
+  if (!m || !isFinite(m.lineEnd)) return false;
+  const fs = prev.fontSize || 10;
+  const colW = m.lineEnd - m.left;
+  // linha de item (curta em largura e em palavras); texto estreito ao lado de uma figura tem
+  // linhas curtas em largura, mas com muitas palavras
+  const item = b => lineRight(b) - lineLeft(b) < 0.4 * colW && b.text.trim().split(/\s+/).length <= 5;
+  // linha que fecha com pontuação ("...os ingredientes:") seguida de uma linha de item: quebra,
+  // mesmo que a de cima ocupe a largura toda
+  if (closed && item(bl)) return true;
+  const word = bl.text.trimStart().split(/\s+/)[0] || '';
+  const r0 = bl.ranges[0];
+  const charW = Math.min(0.8 * fs, Math.max(0.3 * fs, r0.box.w / Math.max(1, r0.b - r0.a)));
+  const room = m.lineEnd - lineRight(prev);
+  if (room <= (word.length + 1) * charW + 0.5 * fs) return false;
+  const prevW = lineRight(prev) - lineLeft(prev);
+  if (prevW > 0.6 * colW && Math.abs(lineRight(bl) - lineRight(prev)) < fs) return false;
+  if (closed) return true;
+  return item(prev) && (item(bl) || !/^\p{Ll}/u.test(bl.text.trimStart()));
 }
 
 function isDisplayFormula(bl, margins) {
@@ -123,21 +231,43 @@ function isDisplayFormula(bl, margins) {
   return letters === 0 || wordLetters / letters < 0.5;
 }
 
-function makeSentence(text, mapped, a, b, role, settings, speechTransforms) {
+// opts (opcional), para trechos de corpo:
+//   marker = { len, label }: o texto começa com um marcador de item; a voz fala label no lugar dele.
+//   cells  = posições (em text) onde começa uma célula de tabela: a voz faz pausa de vírgula ali.
+function makeSentence(text, mapped, a, b, role, settings, speechTransforms, opts) {
   const raw = text.slice(a, b);
   if (!/[\p{L}\p{N}]/u.test(raw)) return null;
   if (/^\s*\d{1,4}\s*$/.test(raw)) return null; // número solto
 
-  let speech = cleanSpeech(raw);
+  // texto para a voz: sem o marcador e com vírgula entre células
+  let head = '';
+  let from = a;
+  const marker = opts && opts.marker;
+  if (marker && a < marker.len) {
+    head = marker.label;
+    from = marker.len;
+  }
+  let body = '';
+  let pos = from;
+  for (const c of (opts && opts.cells) || []) {
+    if (c <= from || c >= b) continue;
+    body += text.slice(pos, c);
+    if (!/[,;:.!?]\s*$/.test(body)) body = body.trimEnd() + ', ';
+    pos = c;
+  }
+  body += text.slice(pos, b);
+  if (!/[\p{L}\p{N}]/u.test(body)) return null; // só o marcador
+
+  let speech = cleanSpeech(body);
   for (const fn of speechTransforms) speech = fn(speech, settings);
-  speech = cleanSpeech(speech);
+  speech = cleanSpeech(head + speech);
 
   const boxes = mapped.filter(r => r.b > a && r.a < b).map(r => r.box);
   return {
     text: raw.trim(),
     speech: speech,
     boxes: boxes,
-    math: role === 'corpo' && isMath(raw),
+    math: role === 'corpo' && isMath(text.slice(from, b)),
     role: role,
     pauseBefore: 0,
     pauseAfter: 0,
@@ -180,20 +310,65 @@ export function segmentBlocks(blocks, settings, speechTransforms) {
     display = null;
   };
 
-  const flushRun = () => {
+  // estrutura do trecho em andamento:
+  //   runItem = marcador do item de lista que abre o trecho ({ len, label, weak, x }) ou null
+  //   cells   = onde começa cada célula de tabela (pausa de vírgula na fala)
+  //   prevBl  = última linha emendada (para ver se a quebra de linha foi de propósito)
+  let runItem = null;
+  let cells = [];
+  let prevBl = null;
+  // pause: ms depois da última frase (quebra de estrutura: item, linha de tabela, parágrafo)
+  const flushRun = (pause) => {
     if (!text) return;
-    for (const [a, b] of sentenceRanges(text)) {
-      const s = makeSentence(text, mapped, a, b, runRole, settings, speechTransforms);
-      if (s) out.push(s);
+    const opts = { marker: runItem, cells: cells };
+    let last = null;
+    for (const [a, b] of sentenceRanges(text, runItem ? runItem.len : 0)) {
+      const s = makeSentence(text, mapped, a, b, runRole, settings, speechTransforms, opts);
+      if (s) out.push(last = s);
     }
+    if (last && pause) last.pauseAfter = Math.max(last.pauseAfter, pause);
     text = '';
     mapped = [];
+    cells = [];
+    runItem = null;
   };
 
   const margins = columnMargins(blocks);
-  for (const bl of blocks) {
-    // número sozinho depois de um vão na linha (página no sumário, número de equação): não fala
-    if (!bl.skip && bl.gapPart && /^\s*\(?([ivxlcdm]+|\d{1,4}(\.\d+)*)\)?\s*$/i.test(bl.text)) {
+  // número sozinho depois de um vão na linha (página no sumário, número de equação): não fala
+  const loneNumber = bl => bl.gapPart && /^\s*\(?([ivxlcdm]+|\d{1,4}(\.\d+)*)\)?\s*$/i.test(bl.text);
+  // pedaço depois de um vão que vai ser falado: célula de tabela
+  const isCell = bl => !!bl && bl.gapPart && !bl.skip && !loneNumber(bl) && bl.role === 'corpo';
+  // linhas visuais: índice do 1º pedaço de cada linha, e se a linha tem células faladas
+  const starts = [];
+  const startOf = new Map(); // bloco -> índice do 1º pedaço da linha dele
+  for (let k = 0; k < blocks.length; k++) {
+    if (!blocks[k].gapPart || !starts.length) starts.push(k);
+    startOf.set(blocks[k], starts[starts.length - 1]);
+  }
+  // (célula = pedaço curto, até 6 palavras: duas caixas de texto lado a lado também têm um vão no
+  // meio da linha, mas são prosa e não tabela)
+  const words = bl => bl.text.trim().split(/\s+/).length;
+  const hasCells = new Map();
+  for (const k of starts) {
+    let c = false;
+    let shortParts = words(blocks[k]) <= 6;
+    for (let j = k + 1; j < blocks.length && blocks[j].gapPart; j++) {
+      if (isCell(blocks[j])) c = true;
+      if (words(blocks[j]) > 6) shortParts = false;
+    }
+    hasCells.set(k, c && shortParts);
+  }
+  const lineStart = bl => startOf.get(bl);
+  // tabela = pelo menos duas linhas seguidas com células (uma linha só com um pedaço solto à
+  // direita é rótulo de figura ou nota, não tabela)
+  const inTable = k => {
+    if (!hasCells.get(k)) return false;
+    const n = starts.indexOf(k);
+    return (n > 0 && hasCells.get(starts[n - 1])) || (n + 1 < starts.length && hasCells.get(starts[n + 1]));
+  };
+  for (let i = 0; i < blocks.length; i++) {
+    const bl = blocks[i];
+    if (!bl.skip && loneNumber(bl)) {
       bl.skip = true;
       bl.reason = 'número solto';
     }
@@ -256,6 +431,29 @@ export function segmentBlocks(blocks, settings, speechTransforms) {
       runRole = role;
     }
 
+    // quebras de estrutura: item de lista, linha de tabela/sumário, quebra de linha intencional
+    if (!bl.gapPart) {
+      const fs = bl.fontSize || 10;
+      const x = bl.ranges.length ? lineLeft(bl) : 0;
+      const closed = /[.:;!?]["'”’)\]]*\s*$/.test(text);
+      const lineBreak = !!text && isLineBreak(prevBl, bl, margins, closed);
+      let marker = listMarker(bl.text);
+      // marcador fraco ("1.", "(a)", "–") no começo da linha também aparece no meio de uma frase
+      // quebrada: só vale se a frase de antes acabou, se a linha de antes foi quebrada de propósito,
+      // ou se está alinhado com o item anterior da mesma lista
+      if (marker && marker.weak && text && !closed && !lineBreak && !(runItem && x <= runItem.x + 0.5 * fs)) marker = null;
+      // linha de tabela: começa uma frase nova se ela ou a linha de cima fazem parte de uma tabela
+      const row = !!text && prevBl && (inTable(i) || inTable(lineStart(prevBl)));
+      // fim do item: linha de volta à margem do marcador. Se o item usa recuo pendente (as linhas
+      // de continuação ficam mais à direita que o marcador), isso basta; senão, só depois de uma
+      // frase terminada (a continuação também começa na margem do marcador)
+      const back = !!text && runItem && x <= runItem.x + 0.3 * fs;
+      const itemEnd = back && (runItem.hanging || /[.!?]["'”’)\]]*\s*$/.test(text));
+      if (runItem && !back && !marker && x > runItem.x + 0.5 * fs) runItem.hanging = true;
+      if (marker || row || lineBreak || itemEnd) flushRun(LINE_PAUSE);
+      if (marker) runItem = Object.assign({ x: x }, marker);
+    }
+
     // emenda com a linha anterior
     if (text) {
       if (/\p{L}-$/u.test(text) && /^\p{Ll}/u.test(bl.text.trimStart())) {
@@ -265,8 +463,10 @@ export function segmentBlocks(blocks, settings, speechTransforms) {
       }
     }
     const offset = text.length;
+    if (bl.gapPart && offset && inTable(lineStart(bl))) cells.push(offset);
     text += bl.text;
     for (const r of bl.ranges) mapped.push({ a: r.a + offset, b: r.b + offset, box: r.box });
+    prevBl = bl;
   }
   flushDisplay();
   flushRun();

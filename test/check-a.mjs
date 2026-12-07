@@ -9,6 +9,8 @@ import { createRequire } from 'node:module';
 import { openPdf, analyzeFile } from './report.mjs';
 import { createContext, analyzePage } from '../src/pipeline.js';
 import { stripCitations } from '../src/filters/citations.js';
+import { segmentBlocks, LINE_PAUSE } from '../src/segment.js';
+import { DEFAULT_SETTINGS } from '../src/settings.js';
 
 const require = createRequire(import.meta.url);
 const pdfjs = require('pdfjs-dist/legacy/build/pdf.js');
@@ -365,6 +367,116 @@ console.log('\n# configurações desligadas');
   const pages4 = await analyzeOnly(fixture('trace'), [2], { titles: 'skip' });
   const t = pages4[0].sentences.find(s => /^2\. Related Work$/.test(s.text));
   check(t && t.skipped && t.reason === 'título', "titles='skip': título é pulado");
+}
+
+// ---------------------------------------------------------------- listas, linhas e tabelas (unitário)
+console.log('\n# segment.js: listas, quebras de linha e tabelas');
+{
+  // monta linhas como o layout.js: lines = [texto] ou [[texto, x], [célula, x], ...] (linha recuada ou
+  // com células depois de um vão); x em pontos, 5 pt por letra
+  const blocos = (lines, x0 = 72) => {
+    const out = [];
+    lines.forEach((ln, k) => {
+      const parts = Array.isArray(ln) ? ln : [[ln, x0]];
+      parts.forEach(([t, x], j) => out.push({
+        text: t, ranges: [{ a: 0, b: t.length, box: { x: x, y: 100 + 12 * k, w: 5 * t.length, h: 10 } }],
+        fontSize: 10, column: 'single', role: 'corpo', skip: false, reason: '', pauseBefore: 0, pauseAfter: 0,
+        gapPart: j > 0,
+      }));
+    });
+    return out;
+  };
+  const prosa = [
+    'Esta receita rende quatro porções e leva cerca de quarenta minutos no forno quente,',
+    'mas pode ser preparada na véspera e guardada na geladeira até a hora de servir.',
+    'Separe todos os ingredientes antes de começar, para não esquecer nenhum deles e',
+    'para que o preparo seja rápido e tranquilo. Os ingredientes estão logo abaixo:',
+  ];
+  const fala = ss => ss.filter(s => !s.skipped).map(s => s.speech);
+
+  // lista sem marcador e sem pontuação: cada linha é um item com pausa
+  let ss = segmentBlocks(blocos([...prosa, 'ovo', 'leite', 'carne moída', 'Modo de preparo: bata tudo.']), DEFAULT_SETTINGS);
+  let f = fala(ss);
+  check(f.includes('ovo') && f.includes('leite') && f.includes('carne moída'),
+    'lista sem marcador: "ovo", "leite", "carne moída" são frases separadas', JSON.stringify(f));
+  check(ss.find(s => s.speech === 'ovo').pauseAfter === LINE_PAUSE, 'lista sem marcador: pausa depois de cada item');
+  check(f.some(s => /abaixo:$/.test(s)), 'a frase que anuncia a lista ("...abaixo:") termina antes do 1º item', JSON.stringify(f));
+
+  // lista com marcadores: "•" não é falado; número é
+  ss = segmentBlocks(blocos([...prosa, '• 2 ovos', '• 1 xícara de leite', '• 200 g de carne']), DEFAULT_SETTINGS);
+  f = fala(ss);
+  check(f.includes('2 ovos') && f.includes('1 xícara de leite') && f.includes('200 g de carne'),
+    'lista com "•": cada item é uma frase, sem o marcador', JSON.stringify(f));
+  check(!ss.some(s => s.math), 'quantidades ("200 g de carne", "2 ovos") não viram fórmula');
+  ss = segmentBlocks(blocos([...prosa, '1. Bata os ovos', '2. Junte o leite', '3. Leve ao forno']), DEFAULT_SETTINGS);
+  f = fala(ss);
+  check(f.includes('1, Bata os ovos') && f.includes('3, Leve ao forno'), 'lista numerada: número falado, um item por frase', JSON.stringify(f));
+  ss = segmentBlocks(blocos(['(a) Resposta correta', '(b) Resposta incorreta', '(ii) outra']), DEFAULT_SETTINGS);
+  check(JSON.stringify(fala(ss)) === JSON.stringify(['a, Resposta correta', 'b, Resposta incorreta', '2, outra']),
+    'marcadores (a) (b) (ii)', JSON.stringify(fala(ss)));
+
+  // item com várias linhas (recuo pendente) continua um item só
+  ss = segmentBlocks(blocos([...prosa,
+    '• Keyphrase: suggestions should include one to three given keyphrases and should be',
+    [['short enough to fit in the margin of the document being written.', 82]],
+    '• Word Length: suggestions should contain a to b words.']), DEFAULT_SETTINGS);
+  f = fala(ss);
+  check(f.some(s => /^Keyphrase: .* written\.$/.test(s)) && f.some(s => /^Word Length/.test(s)),
+    'item de duas linhas fica numa frase só', JSON.stringify(f));
+
+  // item com recuo pendente e sem ponto: a linha que volta à margem do marcador já é outro parágrafo
+  ss = segmentBlocks(blocos([...prosa,
+    '• A directed graph of gold-standard constraints whose edges represent first',
+    [['order logical formulae over the predicates', 82]],
+    'From these, we construct simple yes/no questions using natural language templates.']), DEFAULT_SETTINGS);
+  f = fala(ss);
+  check(f.some(s => /^A directed .* predicates$/.test(s)) && f.some(s => /^From these/.test(s)),
+    'recuo pendente: item sem ponto termina quando a linha volta à margem', JSON.stringify(f));
+
+  // marcador fraco no meio de uma frase quebrada NÃO é item
+  ss = segmentBlocks(blocos([
+    'GeLaTo first (1) distills an HMM to approximate the joint distribution and then',
+    '(2) computes the marginal probability as an approximation for the language model.',
+    'The second step is the one that we improve in this work, as shown in the paper.',
+  ]), DEFAULT_SETTINGS);
+  check(fala(ss)[0].includes('and then (2) computes'), '"and then\\n(2) computes": não corta a frase', JSON.stringify(fala(ss)));
+
+  // prosa justificada com linhas cheias: nenhuma pausa extra
+  ss = segmentBlocks(blocos(prosa.slice(0, 3)), DEFAULT_SETTINGS);
+  check(ss.length === 2 && ss.every(s => !s.pauseAfter), 'prosa normal: frases cortadas só no ponto, sem pausa extra', JSON.stringify(fala(ss)));
+
+  // marcador no meio do texto vira vírgula
+  ss = segmentBlocks(blocos(['Início • Receitas • Sobremesas']), DEFAULT_SETTINGS);
+  check(fala(ss)[0] === 'Início, Receitas, Sobremesas', '"A • B • C" é falado com vírgulas', JSON.stringify(fala(ss)));
+
+  // tabela: cada linha é uma frase, células com vírgula
+  ss = segmentBlocks(blocos([...prosa, [['Farinha', 72], ['200 g', 300]], [['Açúcar', 72], ['100 g', 300]]]), DEFAULT_SETTINGS);
+  f = fala(ss);
+  check(f.includes('Farinha, 200 g') && f.includes('Açúcar, 100 g'), 'tabela: uma frase por linha, vírgula entre células', JSON.stringify(f));
+
+  // caixas de texto lado a lado (prosa dos dois lados do vão) não são tabela
+  ss = segmentBlocks(blocos([
+    [['Question: which magazine was started first, the one', 72], ['Thought: I need to search both magazines and', 330]],
+    [['about women or the one about the arts?', 72], ['find which one was started first by year.', 330]],
+  ]), DEFAULT_SETTINGS);
+  check(ss.every(s => !s.pauseAfter) && !fala(ss).some(s => /one, Thought/.test(s)),
+    'duas caixas de prosa lado a lado não viram linhas de tabela', JSON.stringify(fala(ss)));
+}
+
+console.log('\n# listas em PDFs reais');
+{
+  const sp = spoken(await analyzeOnly(fixture('Self_Consistency'), [5]));
+  const itens = ['A set of entities', 'A set of unary predicates', 'A collection of', 'A directed graph of'];
+  check(itens.every(t => sp.some(s => s.speech.startsWith(t) && s.s.pauseAfter === LINE_PAUSE)),
+    'Self_Consistency p5: os 4 itens da lista "•" são frases separadas, com pausa', sp.filter(s => /A set of/.test(s.speech)).map(s => s.speech).join(' | '));
+  check(!sp.some(s => s.speech.includes('•')), 'Self_Consistency p5: "•" não vai para a fala');
+
+  const cot = spoken(await analyzeOnly(fixture('Chain-of-Thought Prompting'), [3]));
+  check(['1, First', '2, Second', '3, Third', '4, Finally'].every(t => cot.some(s => s.speech.startsWith(t))),
+    'CoT p3: lista numerada fala o número de cada item', cot.filter(s => /First|Second/.test(s.speech)).map(s => s.speech.slice(0, 30)).join(' | '));
+
+  const ctrlg = spoken(await analyzeOnly(fixture('ctrl-g-paper'), [3]));
+  check(ctrlg.some(s => /and then \(2\) computes/.test(s.speech)), 'ctrl-g p3: "(1) ... and then (2) computes" no meio da frase continua junto');
 }
 
 console.log(`\n${passes} ok, ${failures} falharam`);
