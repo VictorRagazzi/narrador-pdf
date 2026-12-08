@@ -9,6 +9,9 @@ import { createWebSpeech } from '../tts/webspeech.js';
 import { createNeural, isNeuralId, NEURAL_VOICES } from '../tts/neural.js';
 import { initSettingsPanel } from './settings-panel.js';
 import { initPwa } from './pwa.js';
+import { t, applyI18n } from './i18n.js';
+
+applyI18n();
 
 const $ = s => document.querySelector(s);
 const pdfjs = window.pdfjsLib;
@@ -27,7 +30,7 @@ const tts = {
 };
 
 if (!pdfjs) {
-  nowEl.textContent = 'Não consegui carregar o leitor de PDF. Recarregue a página.';
+  nowEl.textContent = t('pdfjsMissing');
 } else {
   pdfjs.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js';
 }
@@ -98,8 +101,8 @@ function loadVoices() {
     }
     sel.appendChild(g);
   };
-  group('Vozes do Narrador', mine, v => v.label + ' · ' + v.lang + (v.downloaded ? '' : ' · baixar ' + v.mb + ' MB'));
-  group('Vozes do aparelho', system, v => v.name + ' · ' + v.lang);
+  group(t('narratorVoices'), mine, v => v.label + ' · ' + v.lang + (v.downloaded ? '' : t('downloadMb', v.mb)));
+  group(t('deviceVoices'), system, v => v.name + ' · ' + v.lang);
   // Voz não baixada nunca fica escolhida sozinha: precisa do toque da pessoa (são ~60 MB).
   const usable = v => !v.neural || v.downloaded;
   const pick = (want && list.find(v => v.name === want && usable(v)))
@@ -107,7 +110,7 @@ function loadVoices() {
   if (pick) sel.value = pick.name;
   settings.voice = sel.value;
   $('#tip').hidden = !missing;
-  if (missing && !playing) nowEl.textContent = 'Este navegador não tem nenhuma voz nesse idioma. Veja as opções no fim da página.';
+  if (missing && !playing) nowEl.textContent = t('noVoiceForLang');
 }
 
 // ---------- vozes do Narrador: download ----------
@@ -125,8 +128,7 @@ async function downloadVoice(id) {
   downloading = id;
   const show = (loaded, total) => {
     const pct = total ? Math.floor(loaded / total * 100) : 0;
-    const t = 'Baixando a voz ' + v.label + '… ' + pct + '%';
-    updateVoiceNote(t);
+    updateVoiceNote(t('downloadingVoice', v.label, pct));
   };
   show(0, 1);
   try {
@@ -142,7 +144,7 @@ async function downloadVoice(id) {
   } catch (e) {
     downloading = null;
     $('#voice').value = settings.voice;
-    updateVoiceNote('Não consegui baixar a voz. Confira a internet e tente de novo.');
+    updateVoiceNote(t('downloadVoiceErr'));
     return false;
   }
 }
@@ -160,7 +162,7 @@ if (tts.available) {
   loadVoices();
   tts.onVoicesChanged(loadVoices);
 } else {
-  nowEl.textContent = 'Este navegador não tem síntese de voz. Use Chrome ou Edge.';
+  nowEl.textContent = t('noTts');
 }
 
 // ---------- controles de voz e leitura (ficam no painel de configurações) ----------
@@ -240,7 +242,7 @@ const io = new IntersectionObserver(es => {
 async function openFile(f) {
   if (!f || !pdfjs) return;
   pause();
-  nowEl.textContent = 'Abrindo ' + f.name + '…';
+  nowEl.textContent = t('opening', f.name);
   let gaveUp = false; // a pessoa cancelou o pedido de senha
   try {
     const buf = await f.arrayBuffer();
@@ -254,7 +256,7 @@ async function openFile(f) {
     };
     doc = await task.promise;
   } catch (e) {
-    nowEl.textContent = gaveUp ? 'Abertura cancelada: o PDF pede senha.' : openErrorText(e);
+    nowEl.textContent = gaveUp ? t('openCancelledPwd') : openErrorText(e);
     return;
   }
   ctx = createContext(pdfjs, doc, settings);
@@ -294,7 +296,7 @@ async function openFile(f) {
   for (const id of ['#play', '#prev', '#next', '#pg']) $(id).disabled = false;
   cur = { p: 0, s: 0 };
   fileKey = 'pos_' + f.name + '_' + doc.numPages;
-  document.title = f.name.replace(/\.pdf$/i, '') + ' · Narrador';
+  document.title = f.name.replace(/\.pdf$/i, '') + ' · ' + t('appShort');
   setMediaTitle(f.name.replace(/\.pdf$/i, ''));
 
   // idioma do livro pelas primeiras páginas
@@ -313,26 +315,26 @@ async function openFile(f) {
     const p = Math.min(saved[0], doc.numPages - 1);
     pages[p].el.scrollIntoView();
     await seek(p, saved[1] || 0);
-    nowEl.prepend('Continuando de onde você parou (pág. ' + (p + 1) + '). ');
+    nowEl.prepend(t('resuming', p + 1));
   } else {
-    nowEl.textContent = f.name + ' · ' + doc.numPages + ' páginas. Clique num trecho ou aperte Ouvir.';
+    nowEl.textContent = t('openedReady', f.name, doc.numPages);
   }
 }
 
 function openErrorText(e) {
   const n = e && e.name;
-  if (n === 'NotReadableError' || n === 'NotFoundError') return 'O sistema não deixou ler esse arquivo. Tente escolher de novo, ou copie o PDF para Downloads.';
-  if (n === 'InvalidPDFException') return 'Esse arquivo não é um PDF válido ou está corrompido.';
-  if (n === 'MissingPDFException') return 'Não achei o arquivo. Ele foi movido ou apagado?';
-  if (n === 'PasswordException') return 'Esse PDF pede senha.';
-  return 'Não consegui abrir esse arquivo (' + ((e && e.message) || 'erro desconhecido') + ').';
+  if (n === 'NotReadableError' || n === 'NotFoundError') return t('errNotReadable');
+  if (n === 'InvalidPDFException') return t('errInvalidPdf');
+  if (n === 'MissingPDFException') return t('errMissingPdf');
+  if (n === 'PasswordException') return t('errPassword');
+  return t('errUnknownOpen', e && e.message);
 }
 
 // Pede a senha num <dialog>; devolve a senha ou null se a pessoa cancelar.
 function askPassword(name, wrong) {
   const dlg = $('#pwd');
   const input = $('#pwdInput');
-  $('#pwdMsg').textContent = wrong ? 'Senha incorreta. Tente de novo.' : '"' + name + '" é protegido por senha.';
+  $('#pwdMsg').textContent = wrong ? t('pwdWrong') : t('pwdPrompt', name);
   $('#pwdMsg').classList.toggle('err', wrong);
   input.value = '';
   return new Promise(resolve => {
@@ -405,7 +407,7 @@ async function paintSkipped(i) {
     for (const b of s.boxes) {
       const d = document.createElement('div');
       d.className = 'skipbox';
-      d.title = 'Pulado: ' + (s.reason || s.role);
+      d.title = t('skippedTitle', s.reason || s.role);
       d.style.left = (b.x * P.scale - 1) + 'px';
       d.style.top = (b.y * P.scale - 1) + 'px';
       d.style.width = (b.w * P.scale + 2) + 'px';
@@ -435,8 +437,8 @@ async function show(S) {
   }
   nowEl.innerHTML = '';
   const b = document.createElement('b');
-  const tag = S.role === 'titulo' ? ' · título' : S.role === 'legenda' ? ' · legenda' : S.math ? ' · fórmula' : '';
-  b.textContent = 'Pág. ' + (cur.p + 1) + tag + ' · ';
+  const tag = S.role === 'titulo' ? t('tagTitle') : S.role === 'legenda' ? t('tagCaption') : S.math ? t('tagFormula') : '';
+  b.textContent = t('pagePrefix', cur.p + 1, tag);
   nowEl.append(b, document.createTextNode(S.text));
   $('#pg').value = cur.p + 1;
   if (fileKey) store.set(fileKey, cur.p + ',' + cur.s);
@@ -468,8 +470,8 @@ async function speakLoop() {
     if (cur.p >= pages.length) {
       pause();
       nowEl.textContent = voiceErrors ? voiceErrorText(lastVoiceError)
-        : skipped > 3 ? 'Não achei mais texto. Se o PDF for escaneado (imagem), ele não tem texto para ler.'
-        : 'Fim do documento.';
+        : skipped > 3 ? t('noMoreText')
+        : t('endOfDoc');
       cur = { p: pages.length - 1, s: 0 };
       return;
     }
@@ -540,17 +542,19 @@ const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/></svg>';
 function setPlayBtn() {
   const b = $('#play');
+  const label = playing ? t('pause') : t('play');
   b.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
-  b.setAttribute('aria-label', playing ? 'Pausar' : 'Ouvir'); // sem texto visível: o rótulo fica para leitores de tela
-  b.title = (playing ? 'Pausar' : 'Ouvir') + ' (espaço)';
+  b.setAttribute('aria-label', label); // sem texto visível: o rótulo fica para leitores de tela
+  b.title = label + ' (' + t('spaceKey') + ')';
 }
+setPlayBtn();
 
 function voiceErrorText(code) {
-  if (code === 'voz-nao-baixada') return 'Essa voz do Narrador ainda não foi baixada. Escolha-a nas configurações para baixar.';
-  if (code === 'not-allowed') return 'O navegador bloqueou a voz. Toque em Ouvir de novo.';
-  if (code === 'network') return 'A voz escolhida precisa de internet. Escolha uma voz local nas configurações.';
-  if (code === 'voice-unavailable' || code === 'language-unavailable') return 'Essa voz não está disponível. Escolha outra nas configurações.';
-  return 'A voz parou de funcionar (' + (code || 'erro') + '). Tente outra voz nas configurações.';
+  if (code === 'voz-nao-baixada') return t('errVoiceNotDownloaded');
+  if (code === 'not-allowed') return t('errVoiceNotAllowed');
+  if (code === 'network') return t('errVoiceNetwork');
+  if (code === 'voice-unavailable' || code === 'language-unavailable') return t('errVoiceUnavailable');
+  return t('errVoiceGeneric', code);
 }
 
 function play() {
@@ -608,7 +612,7 @@ function setMediaTitle(title) {
   if (!media || !window.MediaMetadata) return;
   try {
     media.metadata = new MediaMetadata({
-      title, artist: 'Narrador de PDF',
+      title, artist: t('appName'),
       artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }],
     });
   } catch (e) { /* navegador sem suporte completo */ }

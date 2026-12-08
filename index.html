@@ -140,73 +140,73 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
 </style>
 <div class="bar">
   <div class="row">
-    <span class="brand">Narrador de PDF</span>
-    <button class="btn install" id="install" hidden title="Instalar o app neste aparelho">Instalar</button>
-    <label class="btn" for="file">Abrir PDF</label><input type="file" id="file" accept="application/pdf,.pdf">
+    <span class="brand" data-i18n="appName">Narrador de PDF</span>
+    <button class="btn install" id="install" hidden title="Instalar o app neste aparelho" data-i18n="install" data-i18n-title="installTitle">Instalar</button>
+    <label class="btn" for="file" data-i18n="openPdf">Abrir PDF</label><input type="file" id="file" accept="application/pdf,.pdf">
     <div class="ctrl">
-      <button class="btn" id="prev" title="Frase anterior (←)" aria-label="Frase anterior" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg></button>
+      <button class="btn" id="prev" title="Frase anterior (←)" aria-label="Frase anterior" data-i18n-title="prevTitle" data-i18n-aria="prev" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg></button>
       <button class="btn play" id="play" title="Ouvir (espaço)" aria-label="Ouvir" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3" fill="currentColor"/></svg></button>
-      <button class="btn" id="next" title="Próxima frase (→)" aria-label="Próxima frase" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg></button>
-      <span class="grp"><span class="lbl pl">Pág.</span><input class="num" id="pg" type="number" min="1" value="1" aria-label="Página" disabled><span class="lbl">/ <span id="total">–</span></span></span>
-      <button class="btn gear" id="gear" title="Configurações" aria-label="Configurações" aria-haspopup="dialog" aria-controls="settings">
+      <button class="btn" id="next" title="Próxima frase (→)" aria-label="Próxima frase" data-i18n-title="nextTitle" data-i18n-aria="next" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg></button>
+      <span class="grp"><span class="lbl pl" data-i18n="pageShort">Pág.</span><input class="num" id="pg" type="number" min="1" value="1" aria-label="Página" data-i18n-aria="page" disabled><span class="lbl">/ <span id="total">–</span></span></span>
+      <button class="btn gear" id="gear" title="Configurações" aria-label="Configurações" data-i18n-title="settings" data-i18n-aria="settings" aria-haspopup="dialog" aria-controls="settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
       </button>
     </div>
   </div>
-  <div class="upd" id="update" hidden role="status"><span>Nova versão disponível</span> <button id="updateBtn" type="button">Recarregar</button></div>
+  <div class="upd" id="update" hidden role="status"><span data-i18n="updateAvailable">Nova versão disponível</span> <button id="updateBtn" type="button" data-i18n="reload">Recarregar</button></div>
   <div class="now" id="now" role="status"></div>
 </div>
 
 <dialog class="panel" id="settings" aria-labelledby="settingsTitle">
   <div class="phead">
-    <h2 id="settingsTitle">Configurações</h2>
-    <button class="btn" id="settingsClose" aria-label="Fechar configurações" title="Fechar (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    <h2 id="settingsTitle" data-i18n="settings">Configurações</h2>
+    <button class="btn" id="settingsClose" aria-label="Fechar configurações" title="Fechar (Esc)" data-i18n-aria="closeSettings" data-i18n-title="closeTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="pbody">
     <section>
-      <h3>Voz</h3>
-      <label class="field"><span>Velocidade <output id="rateV">1.10×</output></span>
+      <h3 data-i18n="voiceSection">Voz</h3>
+      <label class="field"><span><span data-i18n="speed">Velocidade</span> <output id="rateV">1.10×</output></span>
         <input type="range" id="rate" min="0.6" max="2.2" step="0.05" value="1.1"></label>
-      <label class="field"><span>Idioma do livro</span>
-        <select id="lang"><option value="auto">Automático</option><option value="en">Inglês</option><option value="pt">Português</option><option value="es">Espanhol</option><option value="all">Todas as vozes</option></select></label>
-      <label class="field"><span>Voz</span><select id="voice"></select></label>
+      <label class="field"><span data-i18n="bookLang">Idioma do livro</span>
+        <select id="lang"><option value="auto" data-i18n="langAuto">Automático</option><option value="en" data-i18n="langEn">Inglês</option><option value="pt" data-i18n="langPt">Português</option><option value="es" data-i18n="langEs">Espanhol</option><option value="all" data-i18n="langAll">Todas as vozes</option></select></label>
+      <label class="field"><span data-i18n="voice">Voz</span><select id="voice"></select></label>
       <p class="pnote" id="voiceNote" role="status"></p>
     </section>
     <section>
-      <label class="field"><span>Fórmulas</span>
-        <select id="math"><option value="announce">Avisar e pausar</option><option value="read">Ler símbolos</option><option value="skip">Pular</option></select></label>
+      <label class="field"><span data-i18n="formulas">Fórmulas</span>
+        <select id="math"><option value="announce" data-i18n="mathAnnounce">Avisar e pausar</option><option value="read" data-i18n="mathRead">Ler símbolos</option><option value="skip" data-i18n="mathSkip">Pular</option></select></label>
     </section>
     <details class="more" id="more">
-      <summary>Mais opções</summary>
-      <p class="pnote">O padrão já serve para a maioria dos artigos e livros.</p>
-      <label class="opt"><span>Seguir leitura<small>Rola a página junto com a voz.</small></span><input type="checkbox" class="sw" id="follow" checked></label>
-      <h3>Pular</h3>
-      <label class="opt"><span>Cabeçalho, rodapé e número de página</span><input type="checkbox" class="sw" id="opt-skipHeaders"></label>
-      <label class="opt"><span>Texto dentro de figuras</span><input type="checkbox" class="sw" id="opt-skipFigures"></label>
-      <label class="opt"><span>Seção de referências</span><input type="checkbox" class="sw" id="opt-skipReferences"></label>
-      <label class="opt"><span>Citações, como [12] e (Autor, 2020)</span><input type="checkbox" class="sw" id="opt-stripCitations"></label>
-      <h3>Ler</h3>
-      <label class="opt"><span>Legendas de figuras</span><input type="checkbox" class="sw" id="opt-readCaptions"></label>
-      <label class="field"><span>Títulos de seção</span>
-        <select id="opt-titles"><option value="pause">Ler com pausa</option><option value="read">Ler normal</option><option value="skip">Pular</option></select></label>
-      <label class="opt"><span>Mostrar o que foi pulado<small>Pinta de cinza na página o trecho que a voz não lê.</small></span><input type="checkbox" class="sw" id="opt-showSkipped"></label>
+      <summary data-i18n="moreOptions">Mais opções</summary>
+      <p class="pnote" data-i18n="moreNote">O padrão já serve para a maioria dos artigos e livros.</p>
+      <label class="opt"><span><span data-i18n="follow">Seguir leitura</span><small data-i18n="followSub">Rola a página junto com a voz.</small></span><input type="checkbox" class="sw" id="follow" checked></label>
+      <h3 data-i18n="skipSection">Pular</h3>
+      <label class="opt"><span data-i18n="skipHeaders">Cabeçalho, rodapé e número de página</span><input type="checkbox" class="sw" id="opt-skipHeaders"></label>
+      <label class="opt"><span data-i18n="skipFigures">Texto dentro de figuras</span><input type="checkbox" class="sw" id="opt-skipFigures"></label>
+      <label class="opt"><span data-i18n="skipReferences">Seção de referências</span><input type="checkbox" class="sw" id="opt-skipReferences"></label>
+      <label class="opt"><span data-i18n="stripCitations">Citações, como [12] e (Autor, 2020)</span><input type="checkbox" class="sw" id="opt-stripCitations"></label>
+      <h3 data-i18n="readSection">Ler</h3>
+      <label class="opt"><span data-i18n="readCaptions">Legendas de figuras</span><input type="checkbox" class="sw" id="opt-readCaptions"></label>
+      <label class="field"><span data-i18n="sectionTitles">Títulos de seção</span>
+        <select id="opt-titles"><option value="pause" data-i18n="titlesPause">Ler com pausa</option><option value="read" data-i18n="titlesRead">Ler normal</option><option value="skip" data-i18n="titlesSkip">Pular</option></select></label>
+      <label class="opt"><span><span data-i18n="showSkipped">Mostrar o que foi pulado</span><small data-i18n="showSkippedSub">Pinta de cinza na página o trecho que a voz não lê.</small></span><input type="checkbox" class="sw" id="opt-showSkipped"></label>
     </details>
     <section>
-      <h3>Sobre</h3>
-      <p class="pnote">O PDF é aberto só no seu aparelho e nunca é enviado. <a href="privacidade.html" target="_blank" rel="noopener">Política de privacidade</a></p>
+      <h3 data-i18n="aboutSection">Sobre</h3>
+      <p class="pnote" data-i18n-html="aboutNoteHtml">O PDF é aberto só no seu aparelho e nunca é enviado. <a href="privacidade.html" target="_blank" rel="noopener">Política de privacidade</a></p>
     </section>
   </div>
 </dialog>
 
 <dialog class="mini" id="pwd" aria-labelledby="pwdTitle">
   <form method="dialog">
-    <h2 id="pwdTitle">PDF protegido</h2>
+    <h2 id="pwdTitle" data-i18n="pwdTitle">PDF protegido</h2>
     <p id="pwdMsg"></p>
-    <input type="password" id="pwdInput" autocomplete="off" aria-label="Senha do PDF">
+    <input type="password" id="pwdInput" autocomplete="off" aria-label="Senha do PDF" data-i18n-aria="pwdAria">
     <div class="mbtns">
       <!-- "Abrir" vem primeiro no DOM: é ele que o Enter aciona; a ordem visual é invertida no CSS -->
-      <button class="btn play" value="ok">Abrir</button>
-      <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+      <button class="btn play" value="ok" data-i18n="open">Abrir</button>
+      <button class="btn" value="cancel" formnovalidate data-i18n="cancel">Cancelar</button>
     </div>
   </form>
 </dialog>
@@ -255,17 +255,17 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
       <rect class="sheet-line" x="24" y="196" width="128" height="8" rx="4"/>
     </svg>
     <div>
-      <h1>Solte o seu PDF aqui</h1>
-      <p>Ele abre só no seu navegador, nada é enviado para lugar nenhum.</p>
-      <p>A voz lê frase por frase, destaca o trecho e rola a página junto, para você acompanhar fórmulas e figuras.</p>
-      <label class="go" for="file">Escolher arquivo</label>
+      <h1 data-i18n="dropTitle">Solte o seu PDF aqui</h1>
+      <p data-i18n="dropP1">Ele abre só no seu navegador, nada é enviado para lugar nenhum.</p>
+      <p data-i18n="dropP2">A voz lê frase por frase, destaca o trecho e rola a página junto, para você acompanhar fórmulas e figuras.</p>
+      <label class="go" for="file" data-i18n="chooseFile">Escolher arquivo</label>
     </div>
   </div>
   <div class="tip" id="tip" hidden>
-    <h2>Sem voz no idioma do livro?</h2>
-    <p>As vozes vêm do navegador ou do sistema, não da página. Se só aparecem vozes em português, provavelmente você está abrindo pelo app do Claude, que só enxerga as vozes instaladas no Windows ou no Mac.</p>
-    <p><b>Mais fácil e com as vozes mais naturais:</b> abra este mesmo link no <b>Microsoft Edge</b>. Ele traz dezenas de vozes neurais online, como "Microsoft Aria/Guy/Jenny Online (Natural) – English (United States)". No Chrome também aparecem "Google US English" e "Google UK English".</p>
-    <p><b>Ou instale uma voz no sistema:</b> no Windows, vá em Configurações → Hora e idioma → Fala → Adicionar vozes → Inglês. No Mac, vá em Ajustes → Acessibilidade → Conteúdo Falado → Voz do Sistema → Gerenciar Vozes.</p>
+    <h2 data-i18n="tipTitle">Sem voz no idioma do livro?</h2>
+    <p data-i18n="tipP1">As vozes vêm do navegador ou do sistema, não da página. Se só aparecem vozes em português, provavelmente você está abrindo pelo app do Claude, que só enxerga as vozes instaladas no Windows ou no Mac.</p>
+    <p data-i18n-html="tipP2Html"><b>Mais fácil e com as vozes mais naturais:</b> abra este mesmo link no <b>Microsoft Edge</b>. Ele traz dezenas de vozes neurais online, como "Microsoft Aria/Guy/Jenny Online (Natural) – English (United States)". No Chrome também aparecem "Google US English" e "Google UK English".</p>
+    <p data-i18n-html="tipP3Html"><b>Ou instale uma voz no sistema:</b> no Windows, vá em Configurações → Hora e idioma → Fala → Adicionar vozes → Inglês. No Mac, vá em Ajustes → Acessibilidade → Conteúdo Falado → Voz do Sistema → Gerenciar Vozes.</p>
   </div>
   <div id="pages"></div>
 </main>

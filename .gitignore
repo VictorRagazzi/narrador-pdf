@@ -5,3 +5,6 @@ fixtures/
 !icons/*.png
 __pycache__/
 historico-git.bundle
+twa/
+*.keystore
+*.jks
