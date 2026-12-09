@@ -67,10 +67,13 @@ Todas as URLs são relativas, então funciona em subcaminho (`/narrador-pdf/`).
 
 ## App Android (Google Play)
 
-O app da loja é uma Trusted Web Activity gerada pelo PWABuilder: abre este site em tela cheia, então
-atualizar o site já atualiza o app.
+O app da loja é uma Trusted Web Activity: abre este site em tela cheia, então atualizar o site já
+atualiza o app.
 
-- Pacote `io.github.victorragazzi.narradorpdf`, minSdk 24 (Android 7.0+).
+- Pacote `com.trigoxa.narrador`, minSdk 24 (Android 7.0+).
+- Google Play: https://play.google.com/store/apps/details?id=com.trigoxa.narrador
+- Teste fechado (opt-in web): https://play.google.com/apps/testing/com.trigoxa.narrador
+- Grupo de testadores: https://groups.google.com/g/narrator-pdf (`narrator-pdf@googlegroups.com`)
 - A verificação do domínio fica em `https://victorragazzi.github.io/.well-known/assetlinks.json`
   (repositório `VictorRagazzi.github.io`), com o SHA-256 da chave de upload e o da chave de assinatura
   do Google Play.

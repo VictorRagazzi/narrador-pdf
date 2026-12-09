@@ -34,10 +34,13 @@ abaixo, em ordem de prioridade.
 - Rolagem dá um pequeno salto em páginas de tamanho diferente da estimativa.
 
 ## 4. Lojas
-- Google Play: AAB/APK gerados (TWA via PWABuilder, 05/12/2026), política de privacidade, ficha,
-  prints e imagem de destaque prontos. Falta: publicar o repositório `VictorRagazzi.github.io`
-  (assetlinks), conta no Play Console, teste fechado (12 testadores × 14 dias), SHA-256 do Google no
-  assetlinks, produção.
+- Google Play (`com.trigoxa.narrador`): conta ativa no Play Console, AAB enviado, política de
+  privacidade, ficha, prints e imagem de destaque prontos, teste fechado configurado (grupo
+  `https://groups.google.com/g/narrator-pdf`, opt-in
+  `https://play.google.com/apps/testing/com.trigoxa.narrador`, loja
+  `https://play.google.com/store/apps/details?id=com.trigoxa.narrador`). Falta: concluir os 14 dias
+  de teste fechado (12 testadores), confirmar `assetlinks.json` com SHA-256 do Google em
+  `VictorRagazzi.github.io` e promover para produção.
 - App Store: US$ 99/ano, precisa de Mac; Apple costuma recusar app que é só um site.
 - Voz: o app usa as vozes do navegador (Edge tem as "Natural" da Microsoft). Voz neural própria
   (Kokoro/Piper, `src/tts/neural.js`) fica como extra.
