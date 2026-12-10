@@ -5,6 +5,8 @@
 // Coordenadas: tudo em "pontos" do PDF com escala 1, origem no canto SUPERIOR esquerdo.
 // A interface multiplica pela escala da tela na hora de desenhar o destaque.
 
+import { fixTextItems } from './glyphfix.js';
+
 export async function extractPage(pdfjs, page) {
   const viewport = page.getViewport({ scale: 1 });
 
@@ -18,6 +20,8 @@ export async function extractPage(pdfjs, page) {
 
   const imageInk = ops ? imageInkMaps(page, ops, pdfjs) : null;
   const textContent = await page.getTextContent();
+  // fontes sem tabela de letras ("3RZHU" em vez de "Power"): traduz antes de tudo
+  const glyphStats = fixTextItems(textContent.items);
   const items = [];
 
   for (const it of textContent.items) {
@@ -63,6 +67,7 @@ export async function extractPage(pdfjs, page) {
     items: items,
     ops: ops, // {fnArray, argsArray} ou null
     imageInk: imageInk, // Map(idDaImagem -> {cols, rows, cells}) das imagens grandes, ou null
+    glyphStats: glyphStats, // {total, fixed, bad}: caracteres traduzidos / ainda ilegíveis (glyphfix.js)
   };
 }
 

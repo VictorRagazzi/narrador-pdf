@@ -108,6 +108,10 @@ function detectColumns(lines, pageWidth) {
     if (!crosses && extent(leftItems) >= pageWidth * 0.28 && extent(rightItems) >= pageWidth * 0.28) both++;
   }
   if (both >= 5 && g.crossing / lines.length < 0.35) return g.x;
+  // primeira página de artigo: título, autores e resumo de largura total ocupam quase metade das
+  // linhas, mas embaixo há bastante texto corrido em duas colunas. Coluna única nunca chega perto
+  // de 10 linhas com texto corrido dos dois lados sem nada atravessando o corredor.
+  if (both >= 10 && g.crossing / lines.length < 0.6) return g.x;
   return null;
 }
 
