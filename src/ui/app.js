@@ -4,6 +4,7 @@
 // ou de tts/webspeech.js (vozes do aparelho/navegador), conforme a voz escolhida.
 
 import { createContext, analyzePage, resetAnalysis } from '../pipeline.js';
+import { fixTextItems, mostlyUnreadable } from '../glyphfix.js';
 import { DEFAULT_SETTINGS } from '../settings.js';
 import { createWebSpeech } from '../tts/webspeech.js';
 import { createNeural, isNeuralId, NEURAL_VOICES } from '../tts/neural.js';
@@ -299,13 +300,18 @@ async function openFile(f) {
   document.title = f.name.replace(/\.pdf$/i, '') + ' · ' + t('appShort');
   setMediaTitle(f.name.replace(/\.pdf$/i, ''));
 
-  // idioma do livro pelas primeiras páginas
+  // idioma do livro pelas primeiras páginas (e se o texto é legível: fontes sem tabela de letras)
+  let unreadable = false;
   try {
     let sample = '';
+    const glyphs = { total: 0, fixed: 0, bad: 0 };
     for (let i = 1; i <= Math.min(doc.numPages, 12) && sample.length < 6000; i++) {
       const tc = await (await doc.getPage(i)).getTextContent();
+      const st = fixTextItems(tc.items);
+      for (const k in glyphs) glyphs[k] += st[k];
       sample += ' ' + tc.items.map(it => it.str || '').join(' ');
     }
+    unreadable = mostlyUnreadable(glyphs);
     bookLang = detectLang(sample);
     loadVoices();
   } catch (e) { /* mantém o idioma anterior */ }
@@ -319,6 +325,7 @@ async function openFile(f) {
   } else {
     nowEl.textContent = t('openedReady', f.name, doc.numPages);
   }
+  if (unreadable) nowEl.textContent = t('garbledText');
 }
 
 function openErrorText(e) {
