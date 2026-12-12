@@ -51,12 +51,8 @@ button,select,input{font:inherit}
 .btn:disabled{opacity:.4;cursor:default;transform:none}
 .btn svg{width:18px;height:18px;flex:none}
 .btn.gear{margin-left:auto;padding:0}
-/* Hierarquia: um só botão cheio por tela. Sem PDF aberto é o "Escolher arquivo" do centro, e os
-   controles de leitura nem aparecem (antes ficavam todos cinza, disputando a atenção). Com PDF, é o Ouvir. */
 .btn.ghost{background:transparent;border-color:transparent}
 .btn.ghost:hover{background:var(--hover)}
-body:not(.has-doc) .ctrl>:not(.gear){display:none}
-body:not(.has-doc) .ctrl{flex:1}
 .grp{display:flex;align-items:center;gap:8px}
 .lbl{font-size:13px;color:var(--muted)}
 .num{min-height:44px;width:68px;border-radius:10px;border:1px solid var(--edge);background:var(--raised);color:var(--ink);padding:0 12px;font-size:15px;font-variant-numeric:tabular-nums}
@@ -82,10 +78,8 @@ label.btn:has(+ #file:focus-visible){outline:2px solid var(--focus);outline-offs
   .brand{margin-right:auto}
   .ctrl{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--surface);padding:12px 16px calc(12px + env(safe-area-inset-bottom));gap:8px;border-top:1px solid var(--line)}
   .ctrl .btn{min-height:48px;padding:0 12px}
-  .btn.play{flex:none;min-width:64px}
+  .btn.play{flex:none;min-width:56px}
   .btn.gear{margin-left:0}
-  /* sem PDF não há barra de leitura no pé da tela: a engrenagem fica no alto, ao lado do título */
-  body:not(.has-doc) .ctrl{position:static;flex:none;padding:0;border:0;background:none}
   .grp .pl{display:none}
   .num{width:56px;min-height:48px;padding:0 4px;text-align:center}
   .now{padding-top:8px;padding-bottom:8px;font-size:14px}
@@ -101,9 +95,13 @@ dialog.panel::backdrop{background:rgba(10,9,8,.45)}
 .phead{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 24px;border-bottom:1px solid var(--line);flex:none}
 .phead h2{font:500 18px/1.2 Inter,system-ui,sans-serif;margin:0;flex:1}
 .pbody{flex:1;min-height:0;overflow-y:auto;padding:0 24px 32px;overscroll-behavior:contain}
+/* Hierarquia do painel, do mais forte ao mais fraco: título da seção (16px, 600) → subgrupo dentro de
+   "Mais opções" (13px, 600, --ink2) → rótulo do campo (14px, 500) → texto de apoio (13px, --muted).
+   Antes o título da seção era o elemento mais apagado do painel (13px cinza), mais fraco que os rótulos. */
 .pbody section{padding:24px 0 8px;border-bottom:1px solid var(--line)}
 .pbody section:last-child{border-bottom:0}
-.pbody h3{font:500 13px/16px Inter,system-ui,sans-serif;margin:0 0 8px;color:var(--muted)}
+.pbody h3{font:600 16px/24px Inter,system-ui,sans-serif;margin:0 0 4px;color:var(--ink)}
+.pbody h4{font:600 13px/20px Inter,system-ui,sans-serif;margin:24px 0 0;color:var(--ink2)}
 .field{display:block;margin:16px 0}
 .field>span{display:flex;justify-content:space-between;font-size:14px;font-weight:500;margin-bottom:8px}
 .field output{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -121,14 +119,13 @@ dialog.panel::backdrop{background:rgba(10,9,8,.45)}
 .sw:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .pnote{font-size:13px;color:var(--muted);margin:12px 0 0}
 /* "Mais opções": fechado por padrão, para o painel mostrar só o essencial */
-.more{border-bottom:1px solid var(--line);padding:0 0 8px}
-.more summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:56px;font-size:14px;font-weight:500;cursor:pointer}
+.more{border-bottom:1px solid var(--line);padding:8px 0}
+.more summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:56px;font-size:16px;font-weight:600;cursor:pointer}
 .more summary::-webkit-details-marker{display:none}
 .more summary::after{content:"";width:8px;height:8px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg) translateY(-3px);transition:transform .15s var(--ease)}
 .more[open] summary::after{transform:rotate(225deg) translateY(-3px)}
 .more summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .more>.pnote{margin:0 0 8px}
-.more h3{margin:24px 0 0}
 .pnote a{color:var(--ink);text-underline-offset:3px}
 .pnote a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* diálogo pequeno (senha do PDF) */
@@ -151,14 +148,14 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
 <div class="bar">
   <div class="row">
     <span class="brand" data-i18n="appName">Narrador de PDF</span>
-    <button class="btn ghost install" id="install" hidden title="Instalar o app neste aparelho" data-i18n="install" data-i18n-title="installTitle">Instalar</button>
+    <button class="btn install" id="install" hidden title="Instalar o app neste aparelho" data-i18n="install" data-i18n-title="installTitle">Instalar</button>
     <label class="btn" for="file" data-i18n="openPdf">Abrir PDF</label><input type="file" id="file" accept="application/pdf,.pdf">
     <div class="ctrl">
       <button class="btn" id="prev" title="Frase anterior (←)" aria-label="Frase anterior" data-i18n-title="prevTitle" data-i18n-aria="prev" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg></button>
       <button class="btn play" id="play" title="Ouvir (espaço)" aria-label="Ouvir" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3" fill="currentColor"/></svg></button>
       <button class="btn" id="next" title="Próxima frase (→)" aria-label="Próxima frase" data-i18n-title="nextTitle" data-i18n-aria="next" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg></button>
       <span class="grp"><span class="lbl pl" data-i18n="pageShort">Pág.</span><input class="num" id="pg" type="number" min="1" value="1" aria-label="Página" data-i18n-aria="page" disabled><span class="lbl">/ <span id="total">–</span></span></span>
-      <button class="btn ghost gear" id="gear" title="Configurações" aria-label="Configurações" data-i18n-title="settings" data-i18n-aria="settings" aria-haspopup="dialog" aria-controls="settings">
+      <button class="btn gear" id="gear" title="Configurações" aria-label="Configurações" data-i18n-title="settings" data-i18n-aria="settings" aria-haspopup="dialog" aria-controls="settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
       </button>
     </div>
@@ -184,10 +181,12 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
       <p class="pnote" id="voiceNote" role="status"></p>
     </section>
     <section>
+      <h3 data-i18n="readingSection">Leitura</h3>
       <label class="field"><span data-i18n="formulas">Fórmulas</span>
         <select id="math"><option value="announce" data-i18n="mathAnnounce">Avisar e pausar</option><option value="read" data-i18n="mathRead">Ler símbolos</option><option value="skip" data-i18n="mathSkip">Pular</option></select></label>
     </section>
     <section>
+      <h3 data-i18n="appSection">Aplicativo</h3>
       <label class="field"><span data-i18n="appLang">Idioma do app</span>
         <select id="uiLang"><option value="" data-i18n="appLangAuto">Automático (idioma do aparelho)</option></select></label>
     </section>
@@ -195,12 +194,12 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
       <summary data-i18n="moreOptions">Mais opções</summary>
       <p class="pnote" data-i18n="moreNote">O padrão já serve para a maioria dos artigos e livros.</p>
       <label class="opt"><span><span data-i18n="follow">Seguir leitura</span><small data-i18n="followSub">Rola a página junto com a voz.</small></span><input type="checkbox" class="sw" id="follow" checked></label>
-      <h3 data-i18n="skipSection">Pular</h3>
+      <h4 data-i18n="skipSection">Pular</h4>
       <label class="opt"><span data-i18n="skipHeaders">Cabeçalho, rodapé e número de página</span><input type="checkbox" class="sw" id="opt-skipHeaders"></label>
       <label class="opt"><span data-i18n="skipFigures">Texto dentro de figuras</span><input type="checkbox" class="sw" id="opt-skipFigures"></label>
       <label class="opt"><span data-i18n="skipReferences">Seção de referências</span><input type="checkbox" class="sw" id="opt-skipReferences"></label>
       <label class="opt"><span data-i18n="stripCitations">Citações, como [12] e (Autor, 2020)</span><input type="checkbox" class="sw" id="opt-stripCitations"></label>
-      <h3 data-i18n="readSection">Ler</h3>
+      <h4 data-i18n="readSection">Ler</h4>
       <label class="opt"><span data-i18n="readCaptions">Legendas de figuras</span><input type="checkbox" class="sw" id="opt-readCaptions"></label>
       <label class="field"><span data-i18n="sectionTitles">Títulos de seção</span>
         <select id="opt-titles"><option value="pause" data-i18n="titlesPause">Ler com pausa</option><option value="read" data-i18n="titlesRead">Ler normal</option><option value="skip" data-i18n="titlesSkip">Pular</option></select></label>

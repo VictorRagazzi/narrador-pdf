@@ -31,6 +31,8 @@ export default {
   langDe: '德语',
   langAll: '所有语音',
   voice: '语音',
+  readingSection: '朗读',
+  appSection: '应用',
   formulas: '公式',
   mathAnnounce: '提示并暂停',
   mathRead: '朗读符号',

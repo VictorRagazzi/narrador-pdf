@@ -31,6 +31,8 @@ export default {
   langDe: 'Alemão',
   langAll: 'Todas as vozes',
   voice: 'Voz',
+  readingSection: 'Leitura',
+  appSection: 'Aplicativo',
   formulas: 'Fórmulas',
   mathAnnounce: 'Avisar e pausar',
   mathRead: 'Ler símbolos',

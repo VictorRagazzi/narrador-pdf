@@ -31,6 +31,8 @@ export default {
   langDe: 'Deutsch',
   langAll: 'Alle Stimmen',
   voice: 'Stimme',
+  readingSection: 'Lesen',
+  appSection: 'App',
   formulas: 'Formeln',
   mathAnnounce: 'Ansagen und pausieren',
   mathRead: 'Symbole vorlesen',
