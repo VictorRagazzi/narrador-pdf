@@ -7,6 +7,7 @@ export function initPwa({ openFile }) {
   registerServiceWorker();
   initInstallButton();
   initLaunchQueue(openFile);
+  openSharedFile(openFile);
 }
 
 // ---------- service worker ----------
@@ -72,7 +73,7 @@ function initInstallButton() {
   addEventListener('appinstalled', () => { deferred = null; btn.hidden = true; });
 }
 
-// ---------- abrir PDF pelo sistema (app instalado, Chrome/Edge desktop) ----------
+// ---------- abrir PDF pelo sistema ("Abrir com": app da Play e app instalado no computador) ----------
 function initLaunchQueue(openFile) {
   if (!('launchQueue' in window)) return;
   window.launchQueue.setConsumer(async params => {
@@ -80,4 +81,22 @@ function initLaunchQueue(openFile) {
     if (!handle) return;
     try { openFile(await handle.getFile()); } catch (e) { /* arquivo inacessível: ignora */ }
   });
+}
+
+// ---------- PDF recebido pelo menu Compartilhar (share_target; o sw.js guardou o arquivo) ----------
+async function openSharedFile(openFile) {
+  const url = new URL(location.href);
+  if (!url.searchParams.has('compartilhado')) return;
+  url.searchParams.delete('compartilhado');
+  history.replaceState(null, '', url.href); // recarregar a página não reabre o mesmo arquivo
+  if (!('caches' in window)) return;
+  try {
+    const cache = await caches.open('compartilhado');
+    const res = await cache.match('pdf');
+    if (!res) return;
+    const name = decodeURIComponent(res.headers.get('X-Nome') || 'documento.pdf');
+    const file = new File([await res.blob()], name, { type: 'application/pdf' });
+    await caches.delete('compartilhado'); // o PDF não fica guardado
+    openFile(file);
+  } catch (e) { /* cache inacessível: ignora */ }
 }
