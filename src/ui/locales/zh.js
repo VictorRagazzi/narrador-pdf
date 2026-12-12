@@ -69,13 +69,6 @@ export default {
   tipP2Html: '<b>电脑上最简单的方法：</b>用 <b>Microsoft Edge</b> 或 <b>Chrome</b> 打开本页面，即可使用自然的在线语音。',
   tipP3Html: '<b>或安装系统语音：</b>Android 上前往 设置 → 无障碍 → 文字转语音输出；Windows 或 Mac 上在系统设置中添加语音。',
 
-  installBannerTitle: '像应用一样使用',
-  installBannerText: 'PDF 朗读器是一个网页应用：它在浏览器中打开，但可以安装到主屏幕，并像普通应用一样离线使用。',
-  installHowIos: 'iPhone 或 iPad：点按“分享”，然后选择“添加到主屏幕”。',
-  installHowOther: '在浏览器菜单中选择“安装应用”或“添加到主屏幕”。',
-  installNow: '立即安装',
-  notNow: '以后再说',
-
   gotIt: '知道了',
   nextHint: '下一条',
   skipHints: '跳过提示',

@@ -69,13 +69,6 @@ export default {
   tipP2Html: '<b>Le plus simple sur ordinateur :</b> ouvrez cette page dans <b>Microsoft Edge</b> ou <b>Chrome</b>, qui proposent des voix en ligne naturelles.',
   tipP3Html: '<b>Ou installez une voix système :</b> sur Android, allez dans Paramètres → Accessibilité → Synthèse vocale ; sur Windows ou Mac, ajoutez une voix dans les réglages du système.',
 
-  installBannerTitle: 'Utilisez-la comme une app',
-  installBannerText: 'Narrateur PDF est une app web : elle s’ouvre dans le navigateur, mais vous pouvez l’installer sur l’écran d’accueil et elle fonctionne hors ligne comme n’importe quelle app.',
-  installHowIos: 'Sur iPhone ou iPad : touchez Partager, puis « Sur l’écran d’accueil ».',
-  installHowOther: 'Dans le menu du navigateur, choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».',
-  installNow: 'Installer maintenant',
-  notNow: 'Plus tard',
-
   gotIt: 'Compris',
   nextHint: 'Suivant',
   skipHints: 'Passer les conseils',

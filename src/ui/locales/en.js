@@ -69,14 +69,6 @@ export default {
   tipP2Html: '<b>Easiest on desktop:</b> open this page in <b>Microsoft Edge</b> or <b>Chrome</b> for natural online voices.',
   tipP3Html: '<b>Or install a system voice:</b> on Android, go to Settings → Accessibility → Text-to-speech output; on Windows or Mac, add a speech voice in system settings.',
 
-  // Install as an app (the app opens in the browser, so people wonder whether it is "a real app")
-  installBannerTitle: 'Use it like an app',
-  installBannerText: 'PDF Narrator is a web app: it opens in the browser, but you can install it on your home screen and it works offline like any other app.',
-  installHowIos: 'On iPhone or iPad: tap Share, then “Add to Home Screen”.',
-  installHowOther: 'In the browser menu, choose “Install app” or “Add to Home screen”.',
-  installNow: 'Install now',
-  notNow: 'Not now',
-
   // First-time tips
   gotIt: 'Got it',
   nextHint: 'Next',

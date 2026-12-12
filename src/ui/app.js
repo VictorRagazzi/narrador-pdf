@@ -274,7 +274,6 @@ async function openFile(f) {
   ctx.settings = settings; // mesmo objeto: mudanças na interface valem para o pipeline
 
   $('#drop').style.display = 'none';
-  $('#instBanner').hidden = true;
   document.body.classList.add('has-doc');
   const box = $('#pages');
   box.innerHTML = '';

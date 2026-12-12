@@ -69,13 +69,6 @@ export default {
   tipP2Html: '<b>Am einfachsten am Computer:</b> öffne diese Seite in <b>Microsoft Edge</b> oder <b>Chrome</b>, dort gibt es natürliche Online-Stimmen.',
   tipP3Html: '<b>Oder installiere eine Systemstimme:</b> unter Android in Einstellungen → Bedienungshilfen → Sprachausgabe; unter Windows oder Mac in den Systemeinstellungen eine Stimme hinzufügen.',
 
-  installBannerTitle: 'Wie eine App nutzen',
-  installBannerText: 'Der PDF-Vorleser ist eine Web-App: Er öffnet sich im Browser, lässt sich aber auf dem Startbildschirm installieren und funktioniert offline wie jede andere App.',
-  installHowIos: 'Auf iPhone oder iPad: auf Teilen tippen, dann „Zum Home-Bildschirm“.',
-  installHowOther: 'Im Browsermenü „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.',
-  installNow: 'Jetzt installieren',
-  notNow: 'Nicht jetzt',
-
   gotIt: 'Verstanden',
   nextHint: 'Weiter',
   skipHints: 'Tipps überspringen',

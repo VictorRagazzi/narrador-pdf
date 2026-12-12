@@ -255,16 +255,6 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
 .skipbox{position:absolute;background:rgba(120,120,120,.35);outline:1px dashed #777;pointer-events:auto;cursor:help}
 .tip{max-width:720px;margin:0 auto 24px;padding:20px 24px;border-radius:12px;background:var(--surface);border:1px solid var(--line);color:var(--ink2);font-size:14px;line-height:22px}
 .tip h2{font:500 16px/24px Inter,system-ui,sans-serif;color:var(--ink);margin:0 0 8px}.tip p{margin:8px 0}.tip b{font-weight:500;color:var(--ink)}
-/* aviso "use como app": o app abre no navegador, então muita gente não sabe que dá para instalar */
-.inst{max-width:880px;margin:-4vh auto 8vh;display:flex;gap:16px;align-items:flex-start;padding:20px 24px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:14px;line-height:22px;color:var(--ink2)}
-.inst[hidden]{display:none}
-.inst>svg{width:24px;height:24px;flex:none;margin-top:2px;color:var(--ink)}
-.inst h2{font:500 16px/24px Inter,system-ui,sans-serif;color:var(--ink);margin:0 0 4px}
-.inst p{margin:0 0 4px}
-.inst .how:empty{display:none}
-.ibtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.ibtns .btn.play{padding:0 16px}
-@media(max-width:600px){.inst{margin:0 auto 4vh;padding:16px}}
 /* dica de primeira vez dentro das configurações */
 .hintcard{margin:16px 0 0;padding:12px 12px 12px 16px;border-radius:10px;background:var(--raised);border-left:2px solid var(--acc);font-size:14px;line-height:20px;color:var(--ink2);display:flex;gap:12px;align-items:center}
 .hintcard[hidden]{display:none}
@@ -302,15 +292,6 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
       <p data-i18n="dropP1">Ele abre só no seu navegador, nada é enviado para lugar nenhum.</p>
       <p data-i18n="dropP2">A voz lê frase por frase, destaca o trecho e rola a página junto, para você acompanhar fórmulas e figuras.</p>
       <label class="go" for="file" data-i18n="chooseFile">Escolher arquivo</label>
-    </div>
-  </div>
-  <div class="inst" id="instBanner" hidden>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 7v7"/><path d="m9 11 3 3 3-3"/></svg>
-    <div>
-      <h2 data-i18n="installBannerTitle">Use como um app</h2>
-      <p data-i18n="installBannerText"></p>
-      <p class="how" id="instHow"></p>
-      <div class="ibtns"><button type="button" class="btn play" id="instNow" hidden data-i18n="installNow">Instalar agora</button><button type="button" class="btn ghost" id="instClose" data-i18n="notNow">Agora não</button></div>
     </div>
   </div>
   <div class="tip" id="tip" hidden>
