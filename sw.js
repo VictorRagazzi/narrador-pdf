@@ -4,10 +4,12 @@
 // Estratégia: cache primeiro. Toda a lista é baixada de uma vez ao instalar uma versão nova, então
 // os arquivos nunca se misturam entre versões; a atualização chega quando o navegador vê um sw.js
 // diferente (a versão muda com o conteúdo) e a interface oferece recarregar.
-// O PDF do usuário vem de arquivo local (nunca passa por aqui) e só respondemos a GET da mesma origem.
+// O PDF do usuário vem de arquivo local e não passa por aqui, com uma exceção: o PDF enviado pelo menu
+// Compartilhar do Android (share_target do manifest) chega como POST em ./compartilhar. Ele fica só
+// no aparelho: guardamos num cache local até a página ler e apagar. Fora isso, só GET da mesma origem.
 
 // @build-begin
-const VERSION = '6f0bd31d95';
+const VERSION = '56a2aadb36';
 const PRECACHE = [
   './',
   'icons/apple-touch-icon.png',
@@ -81,11 +83,35 @@ self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
+// PDF compartilhado pelo sistema: guarda e manda a página abrir (ui/pwa.js lê de SHARE_CACHE).
+const SHARE_CACHE = 'compartilhado';
+const SHARE_PATH = new URL('compartilhar', self.registration.scope).pathname;
+
+async function receiveShare(event) {
+  const home = new URL('./', self.registration.scope);
+  try {
+    const form = await event.request.formData();
+    const file = form.getAll('pdf').find(f => f && typeof f !== 'string');
+    if (file) {
+      const cache = await caches.open(SHARE_CACHE);
+      await cache.put('pdf', new Response(file, {
+        headers: { 'Content-Type': 'application/pdf', 'X-Nome': encodeURIComponent(file.name || 'documento.pdf') },
+      }));
+      home.searchParams.set('compartilhado', '1');
+    }
+  } catch (e) { /* sem arquivo legível: só abre o app */ }
+  return Response.redirect(home.href, 303);
+}
+
 self.addEventListener('fetch', event => {
   const req = event.request;
-  if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (req.method === 'POST' && url.pathname === SHARE_PATH) {
+    event.respondWith(receiveShare(event));
+    return;
+  }
+  if (req.method !== 'GET') return;
   if (ON_DEMAND.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(VOICE_CACHE);
