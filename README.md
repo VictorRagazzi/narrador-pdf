@@ -26,6 +26,16 @@ Se mudar qualquer arquivo do app (`index.html`, `privacidade.html`, `src/`, `ven
 conteúdo). `npm test` falha se `sw.js` estiver desatualizado, e o workflow de publicação também
 roda o script antes de publicar.
 
+## Idiomas da interface
+
+Português, inglês, espanhol, italiano, francês, alemão e chinês simplificado (`src/ui/locales/`). O app
+escolhe pelo idioma do navegador e a pessoa pode trocar em Configurações → Idioma do app; `?ui=it` força um
+idioma para teste. Para acrescentar um, copie `locales/en.js` e registre em `UI_LANGS` (`src/ui/i18n.js`);
+chave que faltar cai no inglês. A página do PDF e a linha "lendo agora" têm `translate="no"`, para a tradução
+automática do navegador não mexer no texto narrado.
+
+Dicas de primeira vez (`src/ui/hints.js`) aparecem uma vez na tela de leitura e no painel; `?hints=1` mostra de novo.
+
 ## Vozes
 
 **Vozes do Narrador** (`src/tts/neural.js` + `neural-worker.js`): Piper, neural, geradas no aparelho em

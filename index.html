@@ -20,10 +20,12 @@
    MUNDO: leitura à noite, papel sob a luz de uma luminária.
    MOMENTOS: a página do PDF e a frase atual sob uma faixa âmbar; a mesma faixa no estado vazio e no ícone.
    ASSINATURA: o filete âmbar da linha "lendo agora", igual ao destaque na página.
-   Cromo em cinzas quentes quase neutros; o âmbar fica só na seleção, no foco e nas chaves ligadas. */
+   Cromo em cinzas quentes quase neutros; o âmbar fica só na seleção, no foco e nas chaves ligadas.
+   Contraste: --ink2 e --muted passam de 4.5:1 (WCAG AA) sobre --surface, --raised e --bg nos dois temas;
+   --edge (borda de botões e campos) passa de 3:1 contra o fundo. */
 :root{color-scheme:light dark;
   --bg:light-dark(#ebe7de,#151412);--surface:light-dark(#fdfbf7,#1c1a18);--raised:light-dark(#f2ede3,#262421);
-  --line:light-dark(rgba(31,27,22,.12),rgba(239,233,222,.1));--ink:light-dark(#1f1b16,#efe9de);--ink2:light-dark(#5e554a,#aaa398);--muted:light-dark(#756c60,#8a847a);
+  --line:light-dark(rgba(31,27,22,.12),rgba(239,233,222,.1));--edge:light-dark(rgba(31,27,22,.24),rgba(239,233,222,.2));--ink:light-dark(#1f1b16,#efe9de);--ink2:light-dark(#4f473d,#c2bbaf);--muted:light-dark(#665d52,#a19b8f);
   --acc:#f2b632;--focus:light-dark(#8a5a00,#f2b632);--hl:rgba(242,182,50,.36);--card:#fff;
   --ease:cubic-bezier(.22,1,.36,1);--hover:light-dark(#e9e3d8,#302d29)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -40,7 +42,7 @@ button,select,input{font:inherit}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px max(3vw,16px);max-width:1240px;margin:0 auto}
 .brand{font:600 18px/1 Literata,Georgia,serif;margin-right:12px;white-space:nowrap}
 .ctrl{display:flex;align-items:center;gap:8px 12px;flex:1}
-.btn{min-height:44px;min-width:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease),transform .15s var(--ease)}
+.btn{min-height:44px;min-width:44px;padding:0 16px;border-radius:10px;border:1px solid var(--edge);background:var(--raised);color:var(--ink);font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease),transform .15s var(--ease)}
 .btn:hover{background:var(--hover)}
 .btn:active{transform:scale(.98)}
 .btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -49,9 +51,11 @@ button,select,input{font:inherit}
 .btn:disabled{opacity:.4;cursor:default;transform:none}
 .btn svg{width:18px;height:18px;flex:none}
 .btn.gear{margin-left:auto;padding:0}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn.ghost:hover{background:var(--hover)}
 .grp{display:flex;align-items:center;gap:8px}
 .lbl{font-size:13px;color:var(--muted)}
-.num{min-height:44px;width:68px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);padding:0 12px;font-size:15px;font-variant-numeric:tabular-nums}
+.num{min-height:44px;width:68px;border-radius:10px;border:1px solid var(--edge);background:var(--raised);color:var(--ink);padding:0 12px;font-size:15px;font-variant-numeric:tabular-nums}
 .num:disabled{opacity:.4}
 /* a linha "lendo agora" é a assinatura: o mesmo filete âmbar do destaque na página */
 .now{border-top:1px solid var(--line);padding:12px max(3vw,16px) 12px calc(max(3vw,16px) + 12px);max-width:1240px;margin:0 auto;font-size:15px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
@@ -91,13 +95,17 @@ dialog.panel::backdrop{background:rgba(10,9,8,.45)}
 .phead{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 24px;border-bottom:1px solid var(--line);flex:none}
 .phead h2{font:500 18px/1.2 Inter,system-ui,sans-serif;margin:0;flex:1}
 .pbody{flex:1;min-height:0;overflow-y:auto;padding:0 24px 32px;overscroll-behavior:contain}
+/* Hierarquia do painel, do mais forte ao mais fraco: título da seção (16px, 600) → subgrupo dentro de
+   "Mais opções" (13px, 600, --ink2) → rótulo do campo (14px, 500) → texto de apoio (13px, --muted).
+   Antes o título da seção era o elemento mais apagado do painel (13px cinza), mais fraco que os rótulos. */
 .pbody section{padding:24px 0 8px;border-bottom:1px solid var(--line)}
 .pbody section:last-child{border-bottom:0}
-.pbody h3{font:500 13px/16px Inter,system-ui,sans-serif;margin:0 0 8px;color:var(--muted)}
+.pbody h3{font:600 16px/24px Inter,system-ui,sans-serif;margin:0 0 4px;color:var(--ink)}
+.pbody h4{font:600 13px/20px Inter,system-ui,sans-serif;margin:24px 0 0;color:var(--ink2)}
 .field{display:block;margin:16px 0}
 .field>span{display:flex;justify-content:space-between;font-size:14px;font-weight:500;margin-bottom:8px}
 .field output{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
-.pbody select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);padding:0 12px;font-size:15px}
+.pbody select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--edge);background:var(--raised);color:var(--ink);padding:0 12px;font-size:15px}
 .pbody input[type=range]{width:100%;accent-color:var(--acc);min-height:32px;margin:0}
 .opt{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:8px 0;cursor:pointer}
 .opt+.opt{border-top:1px solid var(--line)}
@@ -111,14 +119,13 @@ dialog.panel::backdrop{background:rgba(10,9,8,.45)}
 .sw:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 .pnote{font-size:13px;color:var(--muted);margin:12px 0 0}
 /* "Mais opções": fechado por padrão, para o painel mostrar só o essencial */
-.more{border-bottom:1px solid var(--line);padding:0 0 8px}
-.more summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:56px;font-size:14px;font-weight:500;cursor:pointer}
+.more{border-bottom:1px solid var(--line);padding:8px 0}
+.more summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:56px;font-size:16px;font-weight:600;cursor:pointer}
 .more summary::-webkit-details-marker{display:none}
 .more summary::after{content:"";width:8px;height:8px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg) translateY(-3px);transition:transform .15s var(--ease)}
 .more[open] summary::after{transform:rotate(225deg) translateY(-3px)}
 .more summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .more>.pnote{margin:0 0 8px}
-.more h3{margin:24px 0 0}
 .pnote a{color:var(--ink);text-underline-offset:3px}
 .pnote a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* diálogo pequeno (senha do PDF) */
@@ -127,7 +134,7 @@ dialog.mini[open]{animation:entraBaixo .2s var(--ease)}
 dialog.mini::backdrop{background:rgba(10,9,8,.45)}
 dialog.mini h2{font:500 18px/1.2 Inter,system-ui,sans-serif;margin:0 0 8px}
 dialog.mini p{font-size:14px;color:var(--ink2);margin:0 0 16px;overflow-wrap:anywhere}
-dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);padding:0 12px;font-size:15px}
+dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--edge);background:var(--raised);color:var(--ink);padding:0 12px;font-size:15px}
 .mbtns{display:flex;flex-direction:row-reverse;gap:8px;margin-top:16px}
 .mbtns .btn.play{padding:0 16px}
 @media(max-width:600px){
@@ -154,7 +161,7 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
     </div>
   </div>
   <div class="upd" id="update" hidden role="status"><span data-i18n="updateAvailable">Nova versão disponível</span> <button id="updateBtn" type="button" data-i18n="reload">Recarregar</button></div>
-  <div class="now" id="now" role="status"></div>
+  <div class="now" id="now" role="status" translate="no"></div>
 </div>
 
 <dialog class="panel" id="settings" aria-labelledby="settingsTitle">
@@ -163,29 +170,36 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
     <button class="btn" id="settingsClose" aria-label="Fechar configurações" title="Fechar (Esc)" data-i18n-aria="closeSettings" data-i18n-title="closeTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="pbody">
+    <div class="hintcard" id="setHint" hidden><p data-i18n="hintSettings"></p><button type="button" class="btn" id="setHintOk" data-i18n="gotIt">Entendi</button></div>
     <section>
       <h3 data-i18n="voiceSection">Voz</h3>
       <label class="field"><span><span data-i18n="speed">Velocidade</span> <output id="rateV">1.10×</output></span>
         <input type="range" id="rate" min="0.6" max="2.2" step="0.05" value="1.1"></label>
       <label class="field"><span data-i18n="bookLang">Idioma do livro</span>
-        <select id="lang"><option value="auto" data-i18n="langAuto">Automático</option><option value="en" data-i18n="langEn">Inglês</option><option value="pt" data-i18n="langPt">Português</option><option value="es" data-i18n="langEs">Espanhol</option><option value="all" data-i18n="langAll">Todas as vozes</option></select></label>
-      <label class="field"><span data-i18n="voice">Voz</span><select id="voice"></select></label>
+        <select id="lang"><option value="auto" data-i18n="langAuto">Automático</option><option value="en" data-i18n="langEn">Inglês</option><option value="pt" data-i18n="langPt">Português</option><option value="es" data-i18n="langEs">Espanhol</option><option value="it" data-i18n="langIt">Italiano</option><option value="fr" data-i18n="langFr">Francês</option><option value="de" data-i18n="langDe">Alemão</option><option value="all" data-i18n="langAll">Todas as vozes</option></select></label>
+      <label class="field"><span data-i18n="voice">Voz</span><select id="voice" translate="no"></select></label>
       <p class="pnote" id="voiceNote" role="status"></p>
     </section>
     <section>
+      <h3 data-i18n="readingSection">Leitura</h3>
       <label class="field"><span data-i18n="formulas">Fórmulas</span>
         <select id="math"><option value="announce" data-i18n="mathAnnounce">Avisar e pausar</option><option value="read" data-i18n="mathRead">Ler símbolos</option><option value="skip" data-i18n="mathSkip">Pular</option></select></label>
+    </section>
+    <section>
+      <h3 data-i18n="appSection">Aplicativo</h3>
+      <label class="field"><span data-i18n="appLang">Idioma do app</span>
+        <select id="uiLang"><option value="" data-i18n="appLangAuto">Automático (idioma do aparelho)</option></select></label>
     </section>
     <details class="more" id="more">
       <summary data-i18n="moreOptions">Mais opções</summary>
       <p class="pnote" data-i18n="moreNote">O padrão já serve para a maioria dos artigos e livros.</p>
       <label class="opt"><span><span data-i18n="follow">Seguir leitura</span><small data-i18n="followSub">Rola a página junto com a voz.</small></span><input type="checkbox" class="sw" id="follow" checked></label>
-      <h3 data-i18n="skipSection">Pular</h3>
+      <h4 data-i18n="skipSection">Pular</h4>
       <label class="opt"><span data-i18n="skipHeaders">Cabeçalho, rodapé e número de página</span><input type="checkbox" class="sw" id="opt-skipHeaders"></label>
       <label class="opt"><span data-i18n="skipFigures">Texto dentro de figuras</span><input type="checkbox" class="sw" id="opt-skipFigures"></label>
       <label class="opt"><span data-i18n="skipReferences">Seção de referências</span><input type="checkbox" class="sw" id="opt-skipReferences"></label>
       <label class="opt"><span data-i18n="stripCitations">Citações, como [12] e (Autor, 2020)</span><input type="checkbox" class="sw" id="opt-stripCitations"></label>
-      <h3 data-i18n="readSection">Ler</h3>
+      <h4 data-i18n="readSection">Ler</h4>
       <label class="opt"><span data-i18n="readCaptions">Legendas de figuras</span><input type="checkbox" class="sw" id="opt-readCaptions"></label>
       <label class="field"><span data-i18n="sectionTitles">Títulos de seção</span>
         <select id="opt-titles"><option value="pause" data-i18n="titlesPause">Ler com pausa</option><option value="read" data-i18n="titlesRead">Ler normal</option><option value="skip" data-i18n="titlesSkip">Pular</option></select></label>
@@ -240,6 +254,24 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
 .skipbox{position:absolute;background:rgba(120,120,120,.35);outline:1px dashed #777;pointer-events:auto;cursor:help}
 .tip{max-width:720px;margin:0 auto 24px;padding:20px 24px;border-radius:12px;background:var(--surface);border:1px solid var(--line);color:var(--ink2);font-size:14px;line-height:22px}
 .tip h2{font:500 16px/24px Inter,system-ui,sans-serif;color:var(--ink);margin:0 0 8px}.tip p{margin:8px 0}.tip b{font-weight:500;color:var(--ink)}
+/* dica de primeira vez dentro das configurações */
+.hintcard{margin:16px 0 0;padding:12px 12px 12px 16px;border-radius:10px;background:var(--raised);border-left:2px solid var(--acc);font-size:14px;line-height:20px;color:var(--ink2);display:flex;gap:12px;align-items:center}
+.hintcard[hidden]{display:none}
+.hintcard p{margin:0;flex:1}
+.hintcard .btn{min-height:40px;flex:none}
+/* dicas de primeira vez na tela de leitura: um balão apontando para o controle */
+.coach{position:fixed;z-index:30;width:min(320px,calc(100vw - 32px));padding:16px;border-radius:12px;background:var(--ink);color:var(--surface);font-size:14px;line-height:20px;box-shadow:0 8px 24px rgba(0,0,0,.18);animation:entraBaixo .2s var(--ease)}
+.coach p{margin:0 0 12px}
+.coach .cfoot{display:flex;align-items:center;gap:8px}
+.coach .cstep{flex:1;font-size:12px;opacity:.8;font-variant-numeric:tabular-nums}
+.coach button{font:inherit;font-weight:500;min-height:40px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.coach .cskip{background:none;color:var(--surface);text-decoration:underline;text-underline-offset:3px}
+.coach .cnext{background:var(--surface);color:var(--ink)}
+.coach button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.coach::after{content:"";position:absolute;left:var(--ax,50%);width:12px;height:12px;margin-left:-6px;background:var(--ink);transform:rotate(45deg)}
+.coach.below::after{top:-6px}
+.coach.above::after{bottom:-6px}
+.coach-ring{outline:2px solid var(--acc)!important;outline-offset:3px;border-radius:10px}
 </style>
 <main class="wrap">
   <div class="drop" id="drop">
@@ -267,7 +299,7 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
     <p data-i18n-html="tipP2Html"><b>Mais fácil e com as vozes mais naturais:</b> abra este mesmo link no <b>Microsoft Edge</b>. Ele traz dezenas de vozes neurais online, como "Microsoft Aria/Guy/Jenny Online (Natural) – English (United States)". No Chrome também aparecem "Google US English" e "Google UK English".</p>
     <p data-i18n-html="tipP3Html"><b>Ou instale uma voz no sistema:</b> no Windows, vá em Configurações → Hora e idioma → Fala → Adicionar vozes → Inglês. No Mac, vá em Ajustes → Acessibilidade → Conteúdo Falado → Voz do Sistema → Gerenciar Vozes.</p>
   </div>
-  <div id="pages"></div>
+  <div id="pages" translate="no"></div>
 </main>
 
 <script src="vendor/pdfjs/pdf.min.js"></script>

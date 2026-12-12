@@ -3,6 +3,9 @@
 // Velocidade, idioma, voz, fórmulas e "Seguir leitura" continuam sendo tratados em app.js
 // (pelos ids #rate, #lang, #voice, #math, #follow). Aqui ficam só os filtros e a depuração.
 
+import { UI_LANGS, uiLangChoice, setUiLang } from './i18n.js';
+import { hintSeen, markHintSeen, closeHints } from './hints.js';
+
 const $ = s => document.querySelector(s);
 
 // chaves liga/desliga dos filtros (id no HTML = 'opt-' + chave)
@@ -17,6 +20,8 @@ export function initSettingsPanel(app) {
   // ---------- abrir e fechar ----------
   function openPanel() {
     if (dlg.open) return;
+    closeHints();
+    $('#setHint').hidden = hintSeen('settings');
     dlg.showModal();
     gear.setAttribute('aria-expanded', 'true');
   }
@@ -37,6 +42,22 @@ export function initSettingsPanel(app) {
     if (e.target === dlg && downOnBackdrop) closePanel();
     downOnBackdrop = false;
   });
+
+  // Dica de primeira vez no painel: some ao tocar em "Entendi".
+  $('#setHintOk').addEventListener('click', () => { markHintSeen('settings'); $('#setHint').hidden = true; });
+
+  // ---------- idioma do app ----------
+  // Cada idioma aparece com o nome nele mesmo, para quem não lê o idioma atual achar o seu.
+  const uiSel = $('#uiLang');
+  for (const [code, { name, html }] of Object.entries(UI_LANGS)) {
+    const o = document.createElement('option');
+    o.value = code;
+    o.lang = html;
+    o.textContent = name;
+    uiSel.appendChild(o);
+  }
+  uiSel.value = UI_LANGS[uiLangChoice] ? uiLangChoice : '';
+  uiSel.addEventListener('change', () => setUiLang(uiSel.value));
 
   // ---------- filtros: valores iniciais e mudanças ----------
   for (const key of FILTER_SWITCHES) {

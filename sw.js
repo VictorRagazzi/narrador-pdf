@@ -7,7 +7,7 @@
 // O PDF do usuário vem de arquivo local (nunca passa por aqui) e só respondemos a GET da mesma origem.
 
 // @build-begin
-const VERSION = 'c4a2ffb8f1';
+const VERSION = '6f0bd31d95';
 const PRECACHE = [
   './',
   'icons/apple-touch-icon.png',
@@ -34,7 +34,15 @@ const PRECACHE = [
   'src/tts/neural.js',
   'src/tts/webspeech.js',
   'src/ui/app.js',
+  'src/ui/hints.js',
   'src/ui/i18n.js',
+  'src/ui/locales/de.js',
+  'src/ui/locales/en.js',
+  'src/ui/locales/es.js',
+  'src/ui/locales/fr.js',
+  'src/ui/locales/it.js',
+  'src/ui/locales/pt.js',
+  'src/ui/locales/zh.js',
   'src/ui/pwa.js',
   'src/ui/settings-panel.js',
   'vendor/fonts/OFL-Inter.txt',
