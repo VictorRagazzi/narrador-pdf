@@ -20,10 +20,12 @@
    MUNDO: leitura à noite, papel sob a luz de uma luminária.
    MOMENTOS: a página do PDF e a frase atual sob uma faixa âmbar; a mesma faixa no estado vazio e no ícone.
    ASSINATURA: o filete âmbar da linha "lendo agora", igual ao destaque na página.
-   Cromo em cinzas quentes quase neutros; o âmbar fica só na seleção, no foco e nas chaves ligadas. */
+   Cromo em cinzas quentes quase neutros; o âmbar fica só na seleção, no foco e nas chaves ligadas.
+   Contraste: --ink2 e --muted passam de 4.5:1 (WCAG AA) sobre --surface, --raised e --bg nos dois temas;
+   --edge (borda de botões e campos) passa de 3:1 contra o fundo. */
 :root{color-scheme:light dark;
   --bg:light-dark(#ebe7de,#151412);--surface:light-dark(#fdfbf7,#1c1a18);--raised:light-dark(#f2ede3,#262421);
-  --line:light-dark(rgba(31,27,22,.12),rgba(239,233,222,.1));--ink:light-dark(#1f1b16,#efe9de);--ink2:light-dark(#5e554a,#aaa398);--muted:light-dark(#756c60,#8a847a);
+  --line:light-dark(rgba(31,27,22,.12),rgba(239,233,222,.1));--edge:light-dark(rgba(31,27,22,.24),rgba(239,233,222,.2));--ink:light-dark(#1f1b16,#efe9de);--ink2:light-dark(#4f473d,#c2bbaf);--muted:light-dark(#665d52,#a19b8f);
   --acc:#f2b632;--focus:light-dark(#8a5a00,#f2b632);--hl:rgba(242,182,50,.36);--card:#fff;
   --ease:cubic-bezier(.22,1,.36,1);--hover:light-dark(#e9e3d8,#302d29)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -40,7 +42,7 @@ button,select,input{font:inherit}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px max(3vw,16px);max-width:1240px;margin:0 auto}
 .brand{font:600 18px/1 Literata,Georgia,serif;margin-right:12px;white-space:nowrap}
 .ctrl{display:flex;align-items:center;gap:8px 12px;flex:1}
-.btn{min-height:44px;min-width:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease),transform .15s var(--ease)}
+.btn{min-height:44px;min-width:44px;padding:0 16px;border-radius:10px;border:1px solid var(--edge);background:var(--raised);color:var(--ink);font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease),transform .15s var(--ease)}
 .btn:hover{background:var(--hover)}
 .btn:active{transform:scale(.98)}
 .btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -49,9 +51,15 @@ button,select,input{font:inherit}
 .btn:disabled{opacity:.4;cursor:default;transform:none}
 .btn svg{width:18px;height:18px;flex:none}
 .btn.gear{margin-left:auto;padding:0}
+/* Hierarquia: um só botão cheio por tela. Sem PDF aberto é o "Escolher arquivo" do centro, e os
+   controles de leitura nem aparecem (antes ficavam todos cinza, disputando a atenção). Com PDF, é o Ouvir. */
+.btn.ghost{background:transparent;border-color:transparent}
+.btn.ghost:hover{background:var(--hover)}
+body:not(.has-doc) .ctrl>:not(.gear){display:none}
+body:not(.has-doc) .ctrl{flex:1}
 .grp{display:flex;align-items:center;gap:8px}
 .lbl{font-size:13px;color:var(--muted)}
-.num{min-height:44px;width:68px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);padding:0 12px;font-size:15px;font-variant-numeric:tabular-nums}
+.num{min-height:44px;width:68px;border-radius:10px;border:1px solid var(--edge);background:var(--raised);color:var(--ink);padding:0 12px;font-size:15px;font-variant-numeric:tabular-nums}
 .num:disabled{opacity:.4}
 /* a linha "lendo agora" é a assinatura: o mesmo filete âmbar do destaque na página */
 .now{border-top:1px solid var(--line);padding:12px max(3vw,16px) 12px calc(max(3vw,16px) + 12px);max-width:1240px;margin:0 auto;font-size:15px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
@@ -74,8 +82,10 @@ label.btn:has(+ #file:focus-visible){outline:2px solid var(--focus);outline-offs
   .brand{margin-right:auto}
   .ctrl{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--surface);padding:12px 16px calc(12px + env(safe-area-inset-bottom));gap:8px;border-top:1px solid var(--line)}
   .ctrl .btn{min-height:48px;padding:0 12px}
-  .btn.play{flex:none;min-width:56px}
+  .btn.play{flex:none;min-width:64px}
   .btn.gear{margin-left:0}
+  /* sem PDF não há barra de leitura no pé da tela: a engrenagem fica no alto, ao lado do título */
+  body:not(.has-doc) .ctrl{position:static;flex:none;padding:0;border:0;background:none}
   .grp .pl{display:none}
   .num{width:56px;min-height:48px;padding:0 4px;text-align:center}
   .now{padding-top:8px;padding-bottom:8px;font-size:14px}
@@ -97,7 +107,7 @@ dialog.panel::backdrop{background:rgba(10,9,8,.45)}
 .field{display:block;margin:16px 0}
 .field>span{display:flex;justify-content:space-between;font-size:14px;font-weight:500;margin-bottom:8px}
 .field output{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
-.pbody select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);padding:0 12px;font-size:15px}
+.pbody select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--edge);background:var(--raised);color:var(--ink);padding:0 12px;font-size:15px}
 .pbody input[type=range]{width:100%;accent-color:var(--acc);min-height:32px;margin:0}
 .opt{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:8px 0;cursor:pointer}
 .opt+.opt{border-top:1px solid var(--line)}
@@ -127,7 +137,7 @@ dialog.mini[open]{animation:entraBaixo .2s var(--ease)}
 dialog.mini::backdrop{background:rgba(10,9,8,.45)}
 dialog.mini h2{font:500 18px/1.2 Inter,system-ui,sans-serif;margin:0 0 8px}
 dialog.mini p{font-size:14px;color:var(--ink2);margin:0 0 16px;overflow-wrap:anywhere}
-dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);padding:0 12px;font-size:15px}
+dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--edge);background:var(--raised);color:var(--ink);padding:0 12px;font-size:15px}
 .mbtns{display:flex;flex-direction:row-reverse;gap:8px;margin-top:16px}
 .mbtns .btn.play{padding:0 16px}
 @media(max-width:600px){
@@ -141,20 +151,20 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
 <div class="bar">
   <div class="row">
     <span class="brand" data-i18n="appName">Narrador de PDF</span>
-    <button class="btn install" id="install" hidden title="Instalar o app neste aparelho" data-i18n="install" data-i18n-title="installTitle">Instalar</button>
+    <button class="btn ghost install" id="install" hidden title="Instalar o app neste aparelho" data-i18n="install" data-i18n-title="installTitle">Instalar</button>
     <label class="btn" for="file" data-i18n="openPdf">Abrir PDF</label><input type="file" id="file" accept="application/pdf,.pdf">
     <div class="ctrl">
       <button class="btn" id="prev" title="Frase anterior (←)" aria-label="Frase anterior" data-i18n-title="prevTitle" data-i18n-aria="prev" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg></button>
       <button class="btn play" id="play" title="Ouvir (espaço)" aria-label="Ouvir" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3" fill="currentColor"/></svg></button>
       <button class="btn" id="next" title="Próxima frase (→)" aria-label="Próxima frase" data-i18n-title="nextTitle" data-i18n-aria="next" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg></button>
       <span class="grp"><span class="lbl pl" data-i18n="pageShort">Pág.</span><input class="num" id="pg" type="number" min="1" value="1" aria-label="Página" data-i18n-aria="page" disabled><span class="lbl">/ <span id="total">–</span></span></span>
-      <button class="btn gear" id="gear" title="Configurações" aria-label="Configurações" data-i18n-title="settings" data-i18n-aria="settings" aria-haspopup="dialog" aria-controls="settings">
+      <button class="btn ghost gear" id="gear" title="Configurações" aria-label="Configurações" data-i18n-title="settings" data-i18n-aria="settings" aria-haspopup="dialog" aria-controls="settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
       </button>
     </div>
   </div>
   <div class="upd" id="update" hidden role="status"><span data-i18n="updateAvailable">Nova versão disponível</span> <button id="updateBtn" type="button" data-i18n="reload">Recarregar</button></div>
-  <div class="now" id="now" role="status"></div>
+  <div class="now" id="now" role="status" translate="no"></div>
 </div>
 
 <dialog class="panel" id="settings" aria-labelledby="settingsTitle">
@@ -163,18 +173,23 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
     <button class="btn" id="settingsClose" aria-label="Fechar configurações" title="Fechar (Esc)" data-i18n-aria="closeSettings" data-i18n-title="closeTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </div>
   <div class="pbody">
+    <div class="hintcard" id="setHint" hidden><p data-i18n="hintSettings"></p><button type="button" class="btn" id="setHintOk" data-i18n="gotIt">Entendi</button></div>
     <section>
       <h3 data-i18n="voiceSection">Voz</h3>
       <label class="field"><span><span data-i18n="speed">Velocidade</span> <output id="rateV">1.10×</output></span>
         <input type="range" id="rate" min="0.6" max="2.2" step="0.05" value="1.1"></label>
       <label class="field"><span data-i18n="bookLang">Idioma do livro</span>
-        <select id="lang"><option value="auto" data-i18n="langAuto">Automático</option><option value="en" data-i18n="langEn">Inglês</option><option value="pt" data-i18n="langPt">Português</option><option value="es" data-i18n="langEs">Espanhol</option><option value="all" data-i18n="langAll">Todas as vozes</option></select></label>
-      <label class="field"><span data-i18n="voice">Voz</span><select id="voice"></select></label>
+        <select id="lang"><option value="auto" data-i18n="langAuto">Automático</option><option value="en" data-i18n="langEn">Inglês</option><option value="pt" data-i18n="langPt">Português</option><option value="es" data-i18n="langEs">Espanhol</option><option value="it" data-i18n="langIt">Italiano</option><option value="fr" data-i18n="langFr">Francês</option><option value="de" data-i18n="langDe">Alemão</option><option value="all" data-i18n="langAll">Todas as vozes</option></select></label>
+      <label class="field"><span data-i18n="voice">Voz</span><select id="voice" translate="no"></select></label>
       <p class="pnote" id="voiceNote" role="status"></p>
     </section>
     <section>
       <label class="field"><span data-i18n="formulas">Fórmulas</span>
         <select id="math"><option value="announce" data-i18n="mathAnnounce">Avisar e pausar</option><option value="read" data-i18n="mathRead">Ler símbolos</option><option value="skip" data-i18n="mathSkip">Pular</option></select></label>
+    </section>
+    <section>
+      <label class="field"><span data-i18n="appLang">Idioma do app</span>
+        <select id="uiLang"><option value="" data-i18n="appLangAuto">Automático (idioma do aparelho)</option></select></label>
     </section>
     <details class="more" id="more">
       <summary data-i18n="moreOptions">Mais opções</summary>
@@ -240,6 +255,34 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
 .skipbox{position:absolute;background:rgba(120,120,120,.35);outline:1px dashed #777;pointer-events:auto;cursor:help}
 .tip{max-width:720px;margin:0 auto 24px;padding:20px 24px;border-radius:12px;background:var(--surface);border:1px solid var(--line);color:var(--ink2);font-size:14px;line-height:22px}
 .tip h2{font:500 16px/24px Inter,system-ui,sans-serif;color:var(--ink);margin:0 0 8px}.tip p{margin:8px 0}.tip b{font-weight:500;color:var(--ink)}
+/* aviso "use como app": o app abre no navegador, então muita gente não sabe que dá para instalar */
+.inst{max-width:880px;margin:-4vh auto 8vh;display:flex;gap:16px;align-items:flex-start;padding:20px 24px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-size:14px;line-height:22px;color:var(--ink2)}
+.inst[hidden]{display:none}
+.inst>svg{width:24px;height:24px;flex:none;margin-top:2px;color:var(--ink)}
+.inst h2{font:500 16px/24px Inter,system-ui,sans-serif;color:var(--ink);margin:0 0 4px}
+.inst p{margin:0 0 4px}
+.inst .how:empty{display:none}
+.ibtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ibtns .btn.play{padding:0 16px}
+@media(max-width:600px){.inst{margin:0 auto 4vh;padding:16px}}
+/* dica de primeira vez dentro das configurações */
+.hintcard{margin:16px 0 0;padding:12px 12px 12px 16px;border-radius:10px;background:var(--raised);border-left:2px solid var(--acc);font-size:14px;line-height:20px;color:var(--ink2);display:flex;gap:12px;align-items:center}
+.hintcard[hidden]{display:none}
+.hintcard p{margin:0;flex:1}
+.hintcard .btn{min-height:40px;flex:none}
+/* dicas de primeira vez na tela de leitura: um balão apontando para o controle */
+.coach{position:fixed;z-index:30;width:min(320px,calc(100vw - 32px));padding:16px;border-radius:12px;background:var(--ink);color:var(--surface);font-size:14px;line-height:20px;box-shadow:0 8px 24px rgba(0,0,0,.18);animation:entraBaixo .2s var(--ease)}
+.coach p{margin:0 0 12px}
+.coach .cfoot{display:flex;align-items:center;gap:8px}
+.coach .cstep{flex:1;font-size:12px;opacity:.8;font-variant-numeric:tabular-nums}
+.coach button{font:inherit;font-weight:500;min-height:40px;padding:0 12px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.coach .cskip{background:none;color:var(--surface);text-decoration:underline;text-underline-offset:3px}
+.coach .cnext{background:var(--surface);color:var(--ink)}
+.coach button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.coach::after{content:"";position:absolute;left:var(--ax,50%);width:12px;height:12px;margin-left:-6px;background:var(--ink);transform:rotate(45deg)}
+.coach.below::after{top:-6px}
+.coach.above::after{bottom:-6px}
+.coach-ring{outline:2px solid var(--acc)!important;outline-offset:3px;border-radius:10px}
 </style>
 <main class="wrap">
   <div class="drop" id="drop">
@@ -261,13 +304,22 @@ dialog.mini input{width:100%;min-height:44px;border-radius:10px;border:1px solid
       <label class="go" for="file" data-i18n="chooseFile">Escolher arquivo</label>
     </div>
   </div>
+  <div class="inst" id="instBanner" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 7v7"/><path d="m9 11 3 3 3-3"/></svg>
+    <div>
+      <h2 data-i18n="installBannerTitle">Use como um app</h2>
+      <p data-i18n="installBannerText"></p>
+      <p class="how" id="instHow"></p>
+      <div class="ibtns"><button type="button" class="btn play" id="instNow" hidden data-i18n="installNow">Instalar agora</button><button type="button" class="btn ghost" id="instClose" data-i18n="notNow">Agora não</button></div>
+    </div>
+  </div>
   <div class="tip" id="tip" hidden>
     <h2 data-i18n="tipTitle">Sem voz no idioma do livro?</h2>
     <p data-i18n="tipP1">As vozes vêm do navegador ou do sistema, não da página. Se só aparecem vozes em português, provavelmente você está abrindo pelo app do Claude, que só enxerga as vozes instaladas no Windows ou no Mac.</p>
     <p data-i18n-html="tipP2Html"><b>Mais fácil e com as vozes mais naturais:</b> abra este mesmo link no <b>Microsoft Edge</b>. Ele traz dezenas de vozes neurais online, como "Microsoft Aria/Guy/Jenny Online (Natural) – English (United States)". No Chrome também aparecem "Google US English" e "Google UK English".</p>
     <p data-i18n-html="tipP3Html"><b>Ou instale uma voz no sistema:</b> no Windows, vá em Configurações → Hora e idioma → Fala → Adicionar vozes → Inglês. No Mac, vá em Ajustes → Acessibilidade → Conteúdo Falado → Voz do Sistema → Gerenciar Vozes.</p>
   </div>
-  <div id="pages"></div>
+  <div id="pages" translate="no"></div>
 </main>
 
 <script src="vendor/pdfjs/pdf.min.js"></script>

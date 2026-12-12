@@ -10,7 +10,8 @@ import { createWebSpeech } from '../tts/webspeech.js';
 import { createNeural, isNeuralId, NEURAL_VOICES } from '../tts/neural.js';
 import { initSettingsPanel } from './settings-panel.js';
 import { initPwa } from './pwa.js';
-import { t, applyI18n } from './i18n.js';
+import { t, applyI18n, uiLang } from './i18n.js';
+import { showReaderHints } from './hints.js';
 
 applyI18n();
 
@@ -60,7 +61,7 @@ let playing = false;
 let token = 0;
 let lastHl = -1;
 let fileKey = null;
-let bookLang = 'pt';
+let bookLang = ['en', 'pt', 'es', 'it', 'fr', 'de'].includes(uiLang) ? uiLang : 'en'; // até abrir um livro: o idioma da interface
 let speakingNow = false; // o laço está esperando a voz terminar uma frase
 let voiceErrors = 0;     // erros da voz seguidos
 let shown = null;        // frase destacada agora: {p, boxes, math}
@@ -110,8 +111,9 @@ function loadVoices() {
     || mine.find(v => v.downloaded) || system[0] || mine[0];
   if (pick) sel.value = pick.name;
   settings.voice = sel.value;
-  $('#tip').hidden = !missing;
-  if (missing && !playing) nowEl.textContent = t('noVoiceForLang');
+  // Só avisa com um livro aberto: antes disso o idioma ainda é um palpite (o da interface).
+  $('#tip').hidden = !missing || !doc;
+  if (missing && !playing && doc) nowEl.textContent = t('noVoiceForLang');
 }
 
 // ---------- vozes do Narrador: download ----------
@@ -156,8 +158,16 @@ function detectLang(t) {
   const en = count(new Set(['the', 'and', 'of', 'to', 'is', 'in', 'that', 'we', 'this', 'for', 'with', 'are', 'be', 'as', 'which', 'it']));
   const pt = count(new Set(['de', 'que', 'não', 'uma', 'os', 'as', 'para', 'com', 'é', 'do', 'da', 'em', 'por', 'se', 'são', 'dos']));
   const es = count(new Set(['el', 'los', 'las', 'que', 'del', 'por', 'una', 'con', 'es', 'para', 'se', 'como', 'y', 'su']));
-  return en >= pt && en >= es ? 'en' : pt >= es ? 'pt' : 'es';
+  const it = count(new Set(['il', 'di', 'che', 'per', 'non', 'una', 'sono', 'della', 'gli', 'con', 'è', 'nel', 'alla', 'anche', 'delle', 'dei']));
+  const fr = count(new Set(['le', 'les', 'des', 'et', 'est', 'une', 'du', 'dans', 'pour', 'qui', 'pas', 'sur', 'au', 'avec', 'ce', 'sont']));
+  const de = count(new Set(['der', 'die', 'und', 'das', 'ist', 'nicht', 'ein', 'eine', 'zu', 'den', 'mit', 'von', 'sich', 'auf', 'für', 'dem']));
+  const scores = { en, pt, es, it, fr, de }; // em empate fica o primeiro da lista
+  return Object.keys(scores).reduce((a, b) => (scores[b] > scores[a] ? b : a));
 }
+
+// Idioma pedido à voz do navegador quando nenhuma voz foi escolhida, e a palavra dita no lugar de uma fórmula.
+const SPEECH_LANG = { en: 'en-US', pt: 'pt-BR', es: 'es-ES', it: 'it-IT', fr: 'fr-FR', de: 'de-DE' };
+const FORMULA_WORD = { en: 'formula', pt: 'fórmula', es: 'fórmula', it: 'formula', fr: 'formule', de: 'Formel' };
 
 if (tts.available) {
   loadVoices();
@@ -264,6 +274,8 @@ async function openFile(f) {
   ctx.settings = settings; // mesmo objeto: mudanças na interface valem para o pipeline
 
   $('#drop').style.display = 'none';
+  $('#instBanner').hidden = true;
+  document.body.classList.add('has-doc');
   const box = $('#pages');
   box.innerHTML = '';
   pages = [];
@@ -326,6 +338,7 @@ async function openFile(f) {
     nowEl.textContent = t('openedReady', f.name, doc.numPages);
   }
   if (unreadable) nowEl.textContent = t('garbledText');
+  showReaderHints();
 }
 
 function openErrorText(e) {
@@ -521,13 +534,13 @@ async function speakLoop() {
 function spoken(S) {
   if (S.math) {
     if (settings.math === 'skip') return { txt: '', after: 700 };
-    if (settings.math === 'announce') return { txt: wantLang() === 'en' ? 'formula' : 'fórmula', after: 1500 };
+    if (settings.math === 'announce') return { txt: FORMULA_WORD[wantLang()] || FORMULA_WORD.en, after: 1500 };
   }
   return { txt: S.speech, after: 60 };
 }
 
 function voiceOpts() {
-  return { voice: settings.voice, rate: settings.rate, lang: wantLang() === 'en' ? 'en-US' : 'pt-BR' };
+  return { voice: settings.voice, rate: settings.rate, lang: SPEECH_LANG[wantLang()] || SPEECH_LANG[bookLang] || 'en-US' };
 }
 
 // Pede ao motor neural a próxima frase falada (na mesma página ou no começo da seguinte).
@@ -714,6 +727,7 @@ addEventListener('drop', e => {
 addEventListener('keydown', e => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if (e.target.closest && e.target.closest('dialog[open]')) return; // dentro do painel, as teclas são do painel
+  if (e.target.closest && e.target.closest('.coach')) return; // balão de dica: espaço e Enter são dos botões dele
   if (e.code === 'Space') { e.preventDefault(); playing ? pause() : play(); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }

@@ -1,6 +1,8 @@
 // ui/pwa.js
 // Instalação como app, atualização do service worker e abertura de PDF pelo sistema (launchQueue).
 
+import { t } from './i18n.js';
+
 const $ = s => document.querySelector(s);
 
 export function initPwa({ openFile }) {
@@ -51,25 +53,64 @@ function showUpdate(worker) {
   $('#updateBtn').onclick = () => worker.postMessage({ type: 'SKIP_WAITING' });
 }
 
-// ---------- botão Instalar ----------
+// ---------- botão Instalar e aviso "use como app" ----------
+// O app abre pelo navegador, e testers perguntaram se era "app de verdade". Na tela inicial aparece um
+// aviso explicando que dá para instalar: com o botão "Instalar agora" onde o navegador oferece
+// (Chrome/Edge/Android), ou com o passo a passo do menu onde não oferece (Safari no iPhone/iPad).
+function isStandalone() {
+  return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches
+    || navigator.standalone === true || document.referrer.startsWith('android-app://'); // app da Play Store (TWA)
+}
+
+function installHow() {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  if (ios) return t('installHowIos');
+  if (/Android/.test(ua)) return t('installHowOther');
+  if (/Firefox\//.test(ua) || (/Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua))) return ''; // sem instalação no computador
+  return t('installHowOther');
+}
+
 function initInstallButton() {
   const btn = $('#install');
-  if (!btn) return;
+  const banner = $('#instBanner');
+  const now = $('#instNow');
   let deferred = null;
+  let dismissed = false;
+  try { dismissed = localStorage.getItem('narr_installBanner') === 'off'; } catch (e) { /* sem armazenamento */ }
+
+  const showBanner = () => {
+    if (!banner || dismissed || isStandalone() || document.body.classList.contains('has-doc')) return;
+    $('#instHow').textContent = deferred ? '' : installHow();
+    now.hidden = !deferred;
+    banner.hidden = false;
+  };
+  const hideAll = () => { deferred = null; if (btn) btn.hidden = true; if (banner) banner.hidden = true; };
+
   addEventListener('beforeinstallprompt', e => {
     e.preventDefault();
     deferred = e;
-    btn.hidden = false;
+    if (btn) btn.hidden = false;
+    showBanner();
   });
-  btn.addEventListener('click', async () => {
+  async function install() {
     if (!deferred) return;
     const ev = deferred;
-    deferred = null;
-    btn.hidden = true;
+    hideAll();
     ev.prompt();
     await ev.userChoice.catch(() => {});
-  });
-  addEventListener('appinstalled', () => { deferred = null; btn.hidden = true; });
+  }
+  if (btn) btn.addEventListener('click', install);
+  if (now) now.addEventListener('click', install);
+  if (banner) {
+    $('#instClose').addEventListener('click', () => {
+      dismissed = true;
+      banner.hidden = true;
+      try { localStorage.setItem('narr_installBanner', 'off'); } catch (e) { /* sem armazenamento */ }
+    });
+  }
+  addEventListener('appinstalled', hideAll);
+  showBanner();
 }
 
 // ---------- abrir PDF pelo sistema (app instalado, Chrome/Edge desktop) ----------
